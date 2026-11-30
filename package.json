@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@kagayoi/support-extension": "1.0.12",
-    "puppeteer": "^25.18.1",
+    "puppeteer": "^25.19.0",
     "ttf2woff2": "^8.0.1",
     "web-ext": "10.8.0"
   },
