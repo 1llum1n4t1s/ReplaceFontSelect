@@ -23,4 +23,4 @@ popupは「設定」（ステータスとフォント設定）と「除外リス
 - default / notosansが同居する場合、除外時に外すpresetとclosed Shadow rootのCSSは、自身の拡張URLを含むものに限る。共有されるMAIN worldフックは、他方のCSSが残っていればそれを使い続ける。
 - popupは入力を450msのdebounceとblurで自動保存し、前回保存値との差分を最新の保存値へ適用する。「現在のサイトを追加」はアクティブタブのhttp(s)ホスト名を追加する。開いているページへの反映には再読み込みが必要になる。
 
-popupは`body[data-variant]`と`prefers-color-scheme`でテーマを切り替える。defaultはEditorial Day / Editorial Night、notosansはLab Day / Cyber Nightを使用する。フォントは同梱WOFF2から読み込み、外部CDNへ依存しない。`prefers-reduced-motion`でアニメーションを停止し、`:focus-visible`でキーボード操作を示す。
+popupは`body[data-variant]`と`prefers-color-scheme`でテーマを切り替える。両variantとも紙と墨の中立配色にアクセント1色（defaultは朱、notosansは藍）を使い、光彩・点滅などの装飾は持たない。defaultの設定タブは選択中の本文・等幅フォントの見本を表示し、同梱WOFF2を`FontFace`で読み込んで選択の変更に追従させる（読み込み失敗時はfallback書体で表示）。フォントは同梱WOFF2から読み込み、外部CDNへ依存しない。`prefers-reduced-motion`でアニメーションを停止し、`:focus-visible`でキーボード操作を示す。
