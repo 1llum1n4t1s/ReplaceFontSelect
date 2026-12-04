@@ -12,38 +12,19 @@
 </head>
 
 <body data-variant="default">
-  <!-- 装飾レイヤー: variant ごとに見え方が変わる背景効果 -->
-  <div class="bg-fx" aria-hidden="true">
-    <div class="bg-fx__grid"></div>
-    <div class="bg-fx__scanline"></div>
-    <div class="bg-fx__grain"></div>
-  </div>
-
   <main class="container">
     <!-- ヘッダー -->
     <header class="header">
       <div class="header__brand">
         <div class="brand-mark" aria-hidden="true">
           <span class="brand-mark__glyph">Aa</span>
-          <span class="brand-mark__corner brand-mark__corner--tl"></span>
-          <span class="brand-mark__corner brand-mark__corner--tr"></span>
-          <span class="brand-mark__corner brand-mark__corner--bl"></span>
-          <span class="brand-mark__corner brand-mark__corner--br"></span>
         </div>
         <div class="header__text">
           <h1 class="title" id="popup-title" data-i18n="popupTitle">Eye-Friendly Font Replacer</h1>
-          <p class="title-sub" id="popup-subtitle">Font Replacement Studio</p>
         </div>
         <select id="uiLanguage" class="weight-select header__lang" data-i18n-attr="aria-label:languageSelectLabel;title:languageSelectTitle"></select>
       </div>
     </header>
-
-    <!-- 区切り: variant ごとに見え方が変わる -->
-    <div class="divider" aria-hidden="true">
-      <span class="divider__line"></span>
-      <span class="divider__mark"></span>
-      <span class="divider__line"></span>
-    </div>
 
     <!-- タブ: 設定 / 除外リスト -->
     <nav class="tabs" role="tablist" data-i18n-attr="aria-label:tabsLabel" aria-label="Popup sections">
@@ -54,13 +35,8 @@
 
     <!-- タブ 1: 設定 -->
     <div class="pane is-active" id="pane-settings" role="tabpanel" data-pane="settings" aria-labelledby="tab-settings">
-    <!-- セクション I: ステータス -->
+    <!-- ステータス -->
     <section class="status-card">
-      <div class="section-meta">
-        <span class="section-meta__num">I</span>
-        <span class="section-meta__label">Status</span>
-      </div>
-
       <div class="status-row">
         <div class="status-indicator">
           <span class="dot active" id="status-dot" aria-hidden="true"></span>
@@ -75,15 +51,10 @@
       <p class="description" id="popup-description" data-i18n="popupDescription">Automatically replaces hard-to-read fonts with your preferred Japanese fonts.</p>
     </section>
 
-    <!-- セクション II: フォント設定（lockedFonts variant では非表示） -->
+    <!-- フォント設定（lockedFonts variant では非表示） -->
     <section class="settings-section" id="settings-section">
-      <div class="section-meta">
-        <span class="section-meta__num">II</span>
-        <span class="section-meta__label">Typography</span>
-      </div>
-
       <div class="setting-row">
-        <label class="setting-label" for="body-font"><span data-i18n="popupBodyFont">Body font</span><span class="setting-label__en">Body</span></label>
+        <label class="setting-label" for="body-font" data-i18n="popupBodyFont">Body font</label>
         <div class="setting-controls">
           <select id="body-font" class="font-select" data-i18n-attr="aria-label:popupBodyFont" aria-label="Body font"></select>
           <select id="body-weight" class="weight-select" data-i18n-attr="aria-label:popupBodyWeight" aria-label="Body weight">
@@ -91,11 +62,13 @@
             <option value="500">Medium</option>
           </select>
         </div>
+        <p class="font-sample" id="body-sample" aria-hidden="true" lang="ja">永あア Aa 123</p>
       </div>
 
       <div class="setting-row">
-        <label class="setting-label" for="mono-font"><span data-i18n="popupMonoFont">Monospace font</span><span class="setting-label__en">Mono</span></label>
+        <label class="setting-label" for="mono-font" data-i18n="popupMonoFont">Monospace font</label>
         <select id="mono-font" class="font-select" data-i18n-attr="aria-label:popupMonoFont" aria-label="Monospace font"></select>
+        <p class="font-sample" id="mono-sample" aria-hidden="true" lang="ja">永あア Aa 123</p>
       </div>
 
       <div class="save-notice" id="save-notice" role="status" aria-live="polite" data-i18n="popupSaveNotice">

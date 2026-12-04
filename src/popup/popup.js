@@ -68,6 +68,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   populateSelect(bodyFontSelect, FONT_REGISTRY.body);
   populateSelect(monoFontSelect, FONT_REGISTRY.mono);
 
+  // 実物見本: 選択中のフォントの woff2 を FontFace で読み込み、見本の font-family を即時に更新する。
+  // 読み込みに失敗しても fallback の書体で表示を続ける。固定版（フォント選択なし）では設定ごと非表示。
+  const bodySample = document.getElementById('body-sample');
+  const monoSample = document.getElementById('mono-sample');
+  const loadedFaces = new Set();
+  function applySample(sampleEl, info, file, weight) {
+    if (!sampleEl || !info || !file) return;
+    const family = `pv-${file.replace(/\.woff2$/, '')}`;
+    sampleEl.style.fontFamily = `"${family}", "${info.name}", ${info.fallback}`;
+    sampleEl.style.fontWeight = weight;
+    if (typeof FontFace === 'undefined' || !document.fonts || loadedFaces.has(file)) return;
+    loadedFaces.add(file);
+    const face = new FontFace(family, `url("../fonts/${file}")`, { weight });
+    face.load().then(() => document.fonts.add(face)).catch(() => loadedFaces.delete(file));
+  }
+  function updateSamples() {
+    if (!variantShowsFontSelector) return;
+    const body = FONT_REGISTRY.body[bodyFontSelect.value];
+    if (body) {
+      const medium = bodyWeightSelect.value === '500';
+      applySample(bodySample, body, getBodyWoff2(body, bodyWeightSelect.value), medium ? '500' : '400');
+    }
+    const mono = FONT_REGISTRY.mono[monoFontSelect.value];
+    if (mono) applySample(monoSample, mono, mono.woff2Regular, '400');
+  }
+
   function updateToggleUI(enabled) {
     enabledToggle.checked = enabled;
     statusDot.className = enabled ? 'dot active' : 'dot inactive';
@@ -83,6 +109,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bodyFontSelect.value = settings.bodyFont;
     bodyWeightSelect.value = settings.bodyFontWeight;
     monoFontSelect.value = settings.monoFont;
+    updateSamples();
   }
 
   // 現在の設定を読み込んでUIに反映
@@ -141,8 +168,8 @@ function setupTabs() {
   const ink = document.querySelector('.tab-ink');
   const moveInk = (tab) => {
     if (!ink || !tab) return;
-    ink.style.left = `${tab.offsetLeft}px`;
-    ink.style.width = `${tab.offsetWidth}px`;
+    // left/width は動かさず transform だけで滑らせる（CSS 側は width:1px の基準片）
+    ink.style.transform = `translateX(${tab.offsetLeft}px) scaleX(${tab.offsetWidth})`;
   };
   const switchTab = (name, focus = false) => {
     for (const tab of tabs) {
