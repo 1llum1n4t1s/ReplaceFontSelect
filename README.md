@@ -8,8 +8,6 @@
 読みづらい指定フォントだけを狙い撃ちで置換するため、サイトのデザインを極力崩さずに視認性を大幅に向上させます。
 置換フォントが持つグリフの範囲で文字が置き換わり、カバーされない文字（アラビア文字やタイ文字など一部言語）はブラウザが元サイト指定のフォントへ自動フォールバックします。
 
-[English](docs/readme/overview.md)
-
 ## 📥 インストール
 
 | 版 | Chrome | Firefox |
@@ -42,7 +40,44 @@
 
 ## 🔤 フォントと置換の仕組み
 
-本文7種・等幅3種の特徴、太さ、置換対象は[選択可能フォントと置換の仕組み](docs/readme/configuration.md)をご覧ください。
+### 選択可能フォント
+
+#### 本文フォント（7種類）
+
+| フォント | 特徴 |
+|---|---|
+| **IBM Plex Sans JP**（デフォルト） | IBM のデザインシステム用フォント。可読性と現代的な印象を両立。 |
+| **Noto Sans JP** | Google 製。幅広いウェイトに対応し、あらゆるサイズで美しく表示されます。 |
+| **M PLUS 2** | やや幅広で丸みのあるデザイン。柔らかく親しみやすい印象です。 |
+| **M PLUS Rounded 1c** | 丸い線端が特徴の丸ゴシック。柔らかく親しみやすい表情です。 |
+| **Murecho** | 直線的でスッキリしたデザイン。UI やダッシュボードとの相性が良好です。 |
+| **Zen Kaku Gothic New** | 伝統的なゴシック体の雰囲気を残しつつ、モダンに仕上げたフォント。 |
+| **LINE Seed JP** | LINE が開発したフォント。丸みがあり、親しみやすく読みやすいデザイン。 |
+
+#### 等幅フォント（3種類）
+
+| フォント | 特徴 |
+|---|---|
+| **UDEV Gothic JPDOC**（デフォルト） | BIZ UDゴシック + JetBrains Mono ベース。濁点・半濁点の判別がしやすく、コードの可読性に優れます。 |
+| **PlemolJP** | IBM Plex Mono + IBM Plex Sans JP ベース。プログラミングと日本語の両方に最適化されています。 |
+| **Moralerspace Neon JPDOC** | JetBrains Mono + IBM Plex Sans JP ベースの合成フォント。コーディング向けにデザインされた等幅フォントです。 |
+
+> 本文フォントは **Regular (400)** と **Medium (500)** から太さを選択できます（デフォルト: Regular）。等幅フォントは Regular (400) 固定です。Bold はそのまま維持されます。
+
+### 置換の仕組み
+
+#### 一般的なフォント（ゴシック体・明朝体）→ 選択した本文フォント
+
+サイトが指定した日本語のゴシック体・明朝体と、欧文やシステム既定のフォントを、選択した本文フォントに置換します。読みづらい明朝体も視認性の高い書体に置き換わるため、長文の閲覧も快適になります。
+
+#### 等幅フォント・コード → 選択した等幅フォント
+
+サイトが指定した等幅フォントを、選択した等幅フォントに置換します。
+GitHub のコード表示や、技術ブログのコードブロック、入力フォームなども圧倒的に読みやすくなります。
+
+## 🌐 English
+
+Replaces hard-to-read fonts on websites with your chosen fonts (7 body + 3 monospace; body weight Regular/Medium) in Chrome and Firefox (desktop 140+, Android 142+). Install from the links above (the Noto Sans JP fixed edition has no font selector). Open the popup to choose fonts, toggle replacement, or add sites to the **Exclusions** tab; settings save automatically, so reload the page afterwards. Shadow DOM is supported, and uncovered scripts fall back to the site's original font.
 
 ## 🔧 開発情報
 

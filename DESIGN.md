@@ -15,10 +15,14 @@
 
 バリアント設定からmanifestと`VARIANT`を、`FONT_REGISTRY`からpresetを生成する。Service Workerが選択presetを動的登録し、content scriptがページへ適用する。
 
-- [構造とランタイムの設計判断](docs/design/architecture.md): コンポーネントの責務、注入経路、動的登録と起動時の補填注入、Shadow DOM、サイト除外、製品ページの配信先。
+- [構造とランタイムの設計判断](docs/design/architecture.md): コンポーネントの責務と製品ページの配信先。
 - [ビルド時データフロー](docs/design/workflow.md): 生成と同梱資産の選定。
 - [保存設定とpopup](docs/design/data-model.md): 保存形式、除外規則、popupの構成とテーマ。
 - [問い合わせUIの送信境界](docs/design/security.md): 共有資産の同期とFirefoxのデータ送信許可。
+- [フォント注入の二経路](docs/design/font-injection-paths.md): 同期presetとfallback、YouTube例外。
+- [動的content script登録](docs/design/content-script-registration.md): 登録更新と補填注入。
+- [world別Shadow DOM処理](docs/design/shadow-dom-worlds.md): open/closed rootの扱い。
+- [サイト単位の除外](docs/design/site-exclusions.md): 除外規則と一致判定。
 
 ## 責務の境界
 
