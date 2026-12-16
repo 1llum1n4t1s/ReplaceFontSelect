@@ -27,10 +27,10 @@
     "test:startup": "bun test ./scripts/startup-injection.test.cjs"
   },
   "devDependencies": {
-    "@kagayoi/support-extension": "1.0.13",
-    "puppeteer": "^26.0.0",
+    "@kagayoi/support-extension": "1.0.15",
+    "puppeteer": "^26.2.0",
     "ttf2woff2": "^8.0.1",
-    "web-ext": "10.9.0"
+    "web-ext": "10.10.0"
   },
   "keywords": [
     "chrome-extension",
@@ -42,10 +42,13 @@
   "license": "MIT",
   "packageManager": "bun@1.4.5",
   "overrides": {
-    "node-forge": "1.4.3",
+    "node-forge": "1.4.5",
     "ip-address": "10.7.5",
-    "cacache>glob": "14.0.2",
-    "minimatch": "^11.0.4",
+    "minimatch": "^11.0.13",
+    "css-what": "^8.1.0",
+    "cross-spawn": "^7.1.1",
+    "semver": "^7.8.6",
+    "node-gyp": "^13.2.0",
     "multimatch": "^8.0.0"
   },
   "trustedDependencies": [
@@ -56,7 +59,6 @@
   "patchedDependencies": {
     "@eslint/eslintrc@3.3.7": "patches/@eslint%2Feslintrc@3.3.7.patch",
     "deepmerge@4.3.1": "patches/deepmerge@4.3.1.patch",
-    "@eslint/config-array@0.21.2": "patches/@eslint%2Fconfig-array@0.21.2.patch",
-    "web-ext@10.8.0": "patches/web-ext@10.8.0.patch"
+    "@eslint/config-array@0.21.2": "patches/@eslint%2Fconfig-array@0.21.2.patch"
   }
 }
