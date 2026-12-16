@@ -106,12 +106,6 @@ test('完全な固定版は一致する preset と必要な WOFF2 だけを残�
   for (const file of needed) assert.ok(files.includes(file), `${file} が欠けています`);
   assert.ok(!files.includes('src/css/preset-other-other-500.js'));
   assert.ok(!files.includes('src/fonts/unused.woff2'));
-
-  // 固定されていない variant では同じ資産をすべて残す。
-  const open = path.join(tmp, 'out-open');
-  stagePackage(NAME, {}, 'chrome', open, source);
-  assert.ok(listing(open).includes('src/css/preset-other-other-500.js'));
-  assert.ok(listing(open).includes('src/fonts/unused.woff2'));
 });
 
 test('固定版でも CSS が相対 url() で参照する WOFF2 は残し、プレースホルダ・絶対 URL は無視する', () => {

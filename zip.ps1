@@ -1,3 +1,4 @@
+﻿#requires -Version 7.0
 # Chrome Web Store / Firefox AMO 用のパッケージを作成するスクリプト (Windows PowerShell版)
 #
 # 使い方:
