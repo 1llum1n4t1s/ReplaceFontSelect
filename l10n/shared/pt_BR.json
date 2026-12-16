@@ -20,8 +20,29 @@
   "popupSaveNotice": {
     "message": "Recarregue a página para aplicar as alterações."
   },
+  "popupReloadTab": {
+    "message": "Recarregar"
+  },
+  "popupSiteExcluded": {
+    "message": "Site excluído"
+  },
+  "popupRemoveExclusion": {
+    "message": "Remover exclusão"
+  },
+  "popupOpenExclusions": {
+    "message": "Abrir exclusões"
+  },
   "popupSaveFailed": {
     "message": "⚠️ Falha ao salvar: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "QUOTA_BYTES quota exceeded"
+      }
+    }
+  },
+  "popupLoadFailed": {
+    "message": "⚠️ Falha ao carregar as configurações: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1",
@@ -60,7 +81,7 @@
     "message": "Exclusões da substituição de fontes"
   },
   "exclusionsDesc": {
-    "message": "Insira uma regra por linha. As fontes não são substituídas em URLs ou hosts correspondentes."
+    "message": "Insira uma regra por linha. As fontes não são substituídas em URLs ou hosts correspondentes.\nEx.: x.com, 192.168.*, https://photos.google.com/"
   },
   "exclusionsHelp": {
     "message": "* corresponde a qualquer texto. Regras de URL valem para esse caminho e abaixo; regras de host valem para o host inteiro. Recarregue a página para aplicar as alterações."
@@ -79,8 +100,5 @@
   },
   "exclusionsSaved": {
     "message": "Salvo"
-  },
-  "exclusionsPlaceholder": {
-    "message": "192.168.*\nhttps://photos.google.com/\nx.com"
   }
 }

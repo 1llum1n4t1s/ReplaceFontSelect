@@ -20,8 +20,29 @@
   "popupSaveNotice": {
     "message": "刷新页面后生效。"
   },
+  "popupReloadTab": {
+    "message": "重新加载"
+  },
+  "popupSiteExcluded": {
+    "message": "此网站已排除"
+  },
+  "popupRemoveExclusion": {
+    "message": "取消排除"
+  },
+  "popupOpenExclusions": {
+    "message": "打开排除列表"
+  },
   "popupSaveFailed": {
     "message": "⚠️ 保存失败：$ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "QUOTA_BYTES quota exceeded"
+      }
+    }
+  },
+  "popupLoadFailed": {
+    "message": "⚠️ 无法读取设置：$ERROR$",
     "placeholders": {
       "error": {
         "content": "$1",
@@ -60,7 +81,7 @@
     "message": "字体替换排除列表"
   },
   "exclusionsDesc": {
-    "message": "每行输入一条规则。匹配的 URL 或主机不会替换字体。"
+    "message": "每行输入一条规则。匹配的 URL 或主机不会替换字体。\n例如：x.com、192.168.*、https://photos.google.com/"
   },
   "exclusionsHelp": {
     "message": "* 匹配任意文本。URL 规则适用于该路径及其下级；主机规则适用于整个主机。刷新页面后生效。"
@@ -79,8 +100,5 @@
   },
   "exclusionsSaved": {
     "message": "已保存"
-  },
-  "exclusionsPlaceholder": {
-    "message": "192.168.*\nhttps://photos.google.com/\nx.com"
   }
 }

@@ -20,8 +20,29 @@
   "popupSaveNotice": {
     "message": "Laden Sie die Seite neu, um die Änderungen zu übernehmen."
   },
+  "popupReloadTab": {
+    "message": "Neu laden"
+  },
+  "popupSiteExcluded": {
+    "message": "Website ausgeschlossen"
+  },
+  "popupRemoveExclusion": {
+    "message": "Ausnahme aufheben"
+  },
+  "popupOpenExclusions": {
+    "message": "Ausnahmen öffnen"
+  },
   "popupSaveFailed": {
     "message": "⚠️ Speichern fehlgeschlagen: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "QUOTA_BYTES quota exceeded"
+      }
+    }
+  },
+  "popupLoadFailed": {
+    "message": "⚠️ Einstellungen konnten nicht geladen werden: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1",
@@ -60,7 +81,7 @@
     "message": "Ausnahmen für die Schriftersetzung"
   },
   "exclusionsDesc": {
-    "message": "Geben Sie pro Zeile eine Regel ein. Bei passenden URLs oder Hosts werden die Schriften nicht ersetzt."
+    "message": "Geben Sie pro Zeile eine Regel ein. Bei passenden URLs oder Hosts werden die Schriften nicht ersetzt.\nz. B. x.com, 192.168.*, https://photos.google.com/"
   },
   "exclusionsHelp": {
     "message": "* steht für beliebigen Text. URL-Regeln gelten für diesen Pfad und alle darunter; Host-Regeln gelten für den gesamten Host. Laden Sie die Seite neu, um die Änderungen zu übernehmen."
@@ -79,8 +100,5 @@
   },
   "exclusionsSaved": {
     "message": "Gespeichert"
-  },
-  "exclusionsPlaceholder": {
-    "message": "192.168.*\nhttps://photos.google.com/\nx.com"
   }
 }

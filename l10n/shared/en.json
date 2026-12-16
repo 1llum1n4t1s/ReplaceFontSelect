@@ -27,9 +27,31 @@
     "message": "Reload the page to apply the changes.",
     "description": "Notice shown after saving settings"
   },
+  "popupReloadTab": {
+    "message": "Reload tab"
+  },
+  "popupSiteExcluded": {
+    "message": "Excluded on this site"
+  },
+  "popupRemoveExclusion": {
+    "message": "Remove exclusion"
+  },
+  "popupOpenExclusions": {
+    "message": "Open exclusions"
+  },
   "popupSaveFailed": {
     "message": "⚠️ Failed to save: $ERROR$",
     "description": "Error shown when saving settings fails. $ERROR$ is the error message.",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "QUOTA_BYTES quota exceeded"
+      }
+    }
+  },
+  "popupLoadFailed": {
+    "message": "⚠️ Failed to load settings: $ERROR$",
+    "description": "Error shown when reading settings fails. $ERROR$ is the error message.",
     "placeholders": {
       "error": {
         "content": "$1",
@@ -69,7 +91,7 @@
     "message": "Font replacement exclusions"
   },
   "exclusionsDesc": {
-    "message": "Enter one rule per line. Fonts are not replaced on matching URLs or hosts."
+    "message": "Enter one rule per line. Fonts are not replaced on matching URLs or hosts.\ne.g. x.com, 192.168.*, https://photos.google.com/"
   },
   "exclusionsHelp": {
     "message": "* matches any text. URL rules apply to that path and below; host rules apply to the whole host. Reload the page to apply the changes."
@@ -88,8 +110,5 @@
   },
   "exclusionsSaved": {
     "message": "Saved"
-  },
-  "exclusionsPlaceholder": {
-    "message": "192.168.*\nhttps://photos.google.com/\nx.com"
   }
 }

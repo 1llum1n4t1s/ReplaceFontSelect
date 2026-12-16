@@ -183,10 +183,7 @@ async function _doEnsureRegistration(preserveOnFailure) {
   // 動的登録するプリセット JS と MAIN world フックにも同じ除外を適用する。
   // 置換除外リストのうち match pattern で同じ意味を表せる規則（素のホスト名）も前倒しで除外する。
   // それ以外の規則は preload-fonts.js の実行時判定が preset を外す。
-  const variantExcludes = (typeof VARIANT !== 'undefined' && Array.isArray(VARIANT.excludeMatches))
-    ? VARIANT.excludeMatches
-    : [];
-  const excludeMatches = [...new Set([...variantExcludes, ...siteMatches])];
+  const excludeMatches = [...new Set([...variantExcludeMatches(), ...siteMatches])];
   const commonConfig = {
     matches: ['<all_urls>'],
     runAt: 'document_start',
@@ -237,49 +234,6 @@ function ensureRegistration(preserveOnFailure = false) {
 // onStartup のときだけ、未初期化の http/https フレームへ manifest と同じ順で注入し直す。
 const STARTUP_SUPPLEMENT_DELAYS_MS = [0, 2000, 8000];
 
-// '*' だけをワイルドカードとして扱う glob 判定（正規表現は使わない）。
-function matchesGlob(pattern, text) {
-  const parts = pattern.split('*');
-  if (parts.length === 1) return pattern === text;
-  const first = parts[0];
-  const last = parts[parts.length - 1];
-  if (!text.startsWith(first)) return false;
-  let pos = first.length;
-  for (let i = 1; i < parts.length - 1; i++) {
-    const found = text.indexOf(parts[i], pos);
-    if (found < 0) return false;
-    pos = found + parts[i].length;
-  }
-  return text.length - last.length >= pos && text.endsWith(last);
-}
-
-function matchesPatternHost(patternHost, hostname) {
-  const host = patternHost.toLowerCase();
-  if (host === '*') return true;
-  if (host.startsWith('*.')) {
-    const base = host.slice(2);
-    return hostname === base || hostname.endsWith('.' + base);
-  }
-  return hostname === host;
-}
-
-// match pattern（<all_urls>・スキーム `*`・`*.` ホスト・パスのワイルドカード）に URL が一致するか。
-function matchesMatchPattern(pattern, url) {
-  if (pattern === '<all_urls>') return true;
-  let parsed;
-  try { parsed = new URL(url); } catch { return false; }
-  const schemeEnd = pattern.indexOf('://');
-  if (schemeEnd < 0) return false;
-  const rest = pattern.slice(schemeEnd + 3);
-  const slash = rest.indexOf('/');
-  if (slash < 0) return false;
-  const scheme = pattern.slice(0, schemeEnd);
-  const protocol = parsed.protocol.slice(0, -1);
-  const schemeOk = scheme === '*' ? (protocol === 'http' || protocol === 'https') : scheme === protocol;
-  return schemeOk &&
-    matchesPatternHost(rest.slice(0, slash), parsed.hostname) &&
-    matchesGlob(rest.slice(slash), parsed.pathname + parsed.search);
-}
 
 function isSupplementTarget(url, excludes) {
   if (typeof url !== 'string' || !(url.startsWith('https://') || url.startsWith('http://'))) return false;
@@ -349,10 +303,7 @@ async function supplementStartupTabs() {
     if (!inputs || !inputs.settings.enabled) return;
     const manifestScript = (chrome.runtime.getManifest().content_scripts || [])[0];
     if (!manifestScript || !Array.isArray(manifestScript.js)) return;
-    const variantExcludes = (typeof VARIANT !== 'undefined' && Array.isArray(VARIANT.excludeMatches))
-      ? VARIANT.excludeMatches
-      : [];
-    const excludes = [...new Set([...variantExcludes, ...(manifestScript.exclude_matches || []), ...inputs.siteMatches])];
+    const excludes = [...new Set([...variantExcludeMatches(), ...(manifestScript.exclude_matches || []), ...inputs.siteMatches])];
     const tabs = await chrome.tabs.query({});
     await Promise.all(tabs
       .filter(isSupplementTab)

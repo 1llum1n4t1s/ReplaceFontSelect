@@ -45,16 +45,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   const bodyFontSelect = document.getElementById('body-font');
   const bodyWeightSelect = document.getElementById('body-weight');
   const monoFontSelect = document.getElementById('mono-font');
-  const saveNotice = document.getElementById('save-notice');
+  const siteBox = document.getElementById('site-excluded');
+  const siteRule = document.getElementById('site-excluded-rule');
+  const siteAction = document.getElementById('site-excluded-action');
+  const notice = createReloadNotice(() => enabledToggle);
   const { storageKey } = FONT_REGISTRY;
 
   // VARIANT.showFontSelector=false の場合は Typography UI を完全非表示。
   const variantShowsFontSelector = (typeof VARIANT === 'undefined' || !VARIANT) ? true : VARIANT.showFontSelector !== false;
-  if (settingsSection) {
-    settingsSection.hidden = !variantShowsFontSelector;
-    // 保存通知は、フォント設定を非表示にする固定版でも表示する。
-    if (!variantShowsFontSelector && saveNotice) settingsSection.after(saveNotice);
-  }
+  if (settingsSection) settingsSection.hidden = !variantShowsFontSelector;
 
   // ドロップダウンの選択肢を FONT_REGISTRY から動的生成
   function populateSelect(selectEl, registry) {
@@ -94,10 +93,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (mono) applySample(monoSample, mono, mono.woff2Regular, '400');
   }
 
+  // いまのタブに当たる除外規則。null は除外されていない（または URL を取得できない）。
+  let siteState = null;
+
+  function renderStatus() {
+    const enabled = enabledToggle.checked;
+    const excluded = enabled && siteState !== null;
+    statusDot.className = enabled && !excluded ? 'dot active' : 'dot inactive';
+    statusText.textContent = !enabled
+      ? Localizer.t('statusInactive', undefined, 'Disabled')
+      : excluded
+        ? Localizer.t('popupSiteExcluded', undefined, 'Excluded on this site')
+        : Localizer.t('statusActive', undefined, 'Active');
+    siteBox.hidden = !excluded;
+    if (!excluded) return;
+    siteRule.textContent = siteState.rule;
+    // 組込みの除外は利用者が解除できないので、操作を出さない
+    siteAction.hidden = Boolean(siteState.builtIn);
+    siteAction.textContent = siteState.removable
+      ? Localizer.t('popupRemoveExclusion', undefined, 'Remove exclusion')
+      : Localizer.t('popupOpenExclusions', undefined, 'Open exclusions');
+  }
+
   function updateToggleUI(enabled) {
     enabledToggle.checked = enabled;
-    statusDot.className = enabled ? 'dot active' : 'dot inactive';
-    statusText.textContent = Localizer.t(enabled ? 'statusActive' : 'statusInactive', undefined, enabled ? 'Active' : 'Disabled');
+    renderStatus();
     settingsSection.classList.toggle('disabled', !enabled);
     bodyFontSelect.disabled = !enabled;
     bodyWeightSelect.disabled = !enabled;
@@ -112,15 +132,42 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateSamples();
   }
 
+  // 保存済みの設定。保存に失敗した間は UI の値と異なる。
+  let storedSettings = getDefaultSettings();
   // 現在の設定を読み込んでUIに反映
+  let loadError = null;
   try {
     const result = await chrome.storage.local.get(storageKey);
-    applySettingsToUI(mergeFontSettings(result[storageKey] || {}));
+    storedSettings = mergeFontSettings(result[storageKey] || {});
   } catch (e) {
-    applySettingsToUI(getDefaultSettings());
+    loadError = e;
+  }
+  applySettingsToUI(storedSettings);
+  // 読み込めないまま操作すると保存済みの設定を既定値で上書きするので、変更させない
+  if (loadError) {
+    for (const control of [enabledToggle, bodyFontSelect, bodyWeightSelect, monoFontSelect]) control.disabled = true;
+    notice.showError(Localizer.t('popupLoadFailed', [loadError.message], `⚠️ Failed to load settings: ${loadError.message}`));
   }
 
-  let noticeTimer = 0;
+  // いまのページに適用されている状態。null は分からない（content script が応えないページなど）。
+  let pageState = null;
+  const savedSignature = () => pageFontSignature(storedSettings, siteState !== null);
+  // 適用状態が分かれば保存済みの設定との差で案内を決める。分からなければ、この popup での変更を案内する。
+  function syncNotice(changed) {
+    // 読み込み失敗の表示を案内で上書きしない
+    if (loadError) return;
+    if (siteState?.builtIn) {
+      // 組込みの除外サイトは、再読み込みしても置換されない
+      notice.hidePending();
+    } else if (pageState === null) {
+      if (changed) notice.showPending();
+    } else if (pageState !== savedSignature()) {
+      notice.showPending();
+    } else {
+      notice.hidePending();
+    }
+  }
+
   let _lastSaved = null;
 
   async function saveSettings() {
@@ -141,15 +188,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       await chrome.storage.local.set({ [storageKey]: settings });
       _lastSaved = settings;
-      saveNotice.textContent = Localizer.t('popupSaveNotice', undefined, 'Reload the page to apply the changes.');
-      saveNotice.classList.add('visible');
-      clearTimeout(noticeTimer);
-      noticeTimer = setTimeout(() => saveNotice.classList.remove('visible'), 3000);
+      storedSettings = settings;
+      notice.hide();
+      syncNotice(true);
     } catch (e) {
-      saveNotice.textContent = Localizer.t('popupSaveFailed', [e.message], `⚠️ Failed to save: ${e.message}`);
-      saveNotice.classList.add('visible');
-      clearTimeout(noticeTimer);
-      noticeTimer = 0;
+      notice.showError(Localizer.t('popupSaveFailed', [e.message], `⚠️ Failed to save: ${e.message}`));
     }
   }
 
@@ -158,9 +201,138 @@ document.addEventListener('DOMContentLoaded', async () => {
   bodyWeightSelect.addEventListener('change', saveSettings);
   monoFontSelect.addEventListener('change', saveSettings);
 
-  setupTabs();
-  await setupSiteExclusions(FONT_REGISTRY.siteExclusionsKey);
+  const switchTab = setupTabs();
+
+  let tab = null;
+  try {
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  } catch (_) {
+    tab = null;
+  }
+  const site = typeof SiteExclusions === 'undefined' ? null : SiteExclusions.sitePattern(tab && tab.url);
+  // 再読み込みできるのは http(s) のタブだけ
+  if (site) notice.setTab(tab.id);
+
+  // このサイトだけを指す規則なら解除できる。ワイルドカードや URL の規則は他のサイトにも
+  // 影響するため、規則を見せて除外リストを開く。
+  function findSiteState(rules) {
+    if (!tab || !tab.url) return null;
+    const builtIn = variantExcludeMatches().find(pattern => matchesMatchPattern(pattern, tab.url));
+    if (builtIn) return { rule: builtIn, builtIn: true };
+    const matching = rules.filter(rule => SiteExclusions.matches(tab.url, [rule]));
+    if (!matching.length) return null;
+    const other = matching.find(rule => rule.toLowerCase() !== site);
+    return other ? { rule: other, removable: false } : { rule: matching[0], removable: true, matching };
+  }
+
+  let initialized = false;
+  const exclusions = await setupSiteExclusions(FONT_REGISTRY.siteExclusionsKey, (rules) => {
+    const wasExcluded = siteState !== null;
+    siteState = findSiteState(rules);
+    renderStatus();
+    // 開いた後に除外の有無が変わったら、再読み込みで反映する
+    if (initialized) syncNotice(wasExcluded !== (siteState !== null));
+  });
+  initialized = true;
+  // 応答の遅いページで画面の準備を止めないよう、待たずに問い合わせる
+  if (tab && tab.url) {
+    (async () => {
+      try {
+        const response = await chrome.tabs.sendMessage(tab.id, { type: PAGE_STATE_MESSAGE }, { frameId: 0 });
+        pageState = typeof response?.state === 'string' ? response.state : null;
+      } catch (_) {
+        return;
+      }
+      syncNotice(false);
+    })();
+  }
+  if (!exclusions) return;
+  notice.setBeforeReload(exclusions.flush);
+  // 再読み込み後のページは、保存済みの設定が適用される
+  notice.setAfterReload(() => {
+    if (pageState !== null) pageState = savedSignature();
+  });
+
+  siteAction.addEventListener('click', async () => {
+    if (!siteState) return;
+    if (!siteState.removable) {
+      switchTab('exclusions', true);
+      return;
+    }
+    siteAction.disabled = true;
+    const error = await exclusions.remove(siteState.matching);
+    siteAction.disabled = false;
+    if (error) notice.showError(error);
+    else notice.focus();
+  });
 });
+
+// ---- 再読み込みの案内 ----
+// 変更は再読み込みで反映されるため、案内は再読み込みするまで出し続ける。
+function createReloadNotice(fallbackFocus) {
+  const box = document.getElementById('save-notice');
+  const text = document.getElementById('save-notice-text');
+  const button = document.getElementById('reload-tab');
+  let tabId = null;
+  let beforeReload = async () => null;
+  let afterReload = () => {};
+  let pending = false;
+
+  function show(message, canReload) {
+    pending = false;
+    text.textContent = message;
+    button.hidden = !canReload || tabId === null;
+    box.classList.add('visible');
+  }
+  function showPending() {
+    show(Localizer.t('popupSaveNotice', undefined, 'Reload the page to apply the changes.'), true);
+    pending = true;
+  }
+  function hide() {
+    const focused = document.activeElement === button;
+    pending = false;
+    text.textContent = '';
+    button.hidden = true;
+    box.classList.remove('visible');
+    // ボタンが消えるので、キーボードのフォーカスを戻す
+    if (focused) fallbackFocus().focus();
+  }
+
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const error = await beforeReload();
+      if (error) {
+        show(error, false);
+        // ボタンが消えるので、キーボードのフォーカスを戻す
+        fallbackFocus().focus();
+        return;
+      }
+      await chrome.tabs.reload(tabId);
+      afterReload();
+      hide();
+      fallbackFocus().focus();
+    } catch (_) {
+      showPending();
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  return {
+    showPending,
+    hide,
+    hidePending: () => { if (pending) hide(); },
+    showError: (message) => show(message, false),
+    setTab: (id) => {
+      tabId = id;
+      if (pending) showPending();
+    },
+    setBeforeReload: (fn) => { beforeReload = fn; },
+    setAfterReload: (fn) => { afterReload = fn; },
+    focus: () => { (button.hidden ? fallbackFocus() : button).focus(); }
+  };
+}
 
 // ---- タブ（設定 / 除外リスト） ----
 function setupTabs() {
@@ -210,19 +382,23 @@ function setupTabs() {
       moveInk(document.querySelector('.tab.is-active'));
     } catch (_) {}
   })();
+  return switchTab;
 }
 
 // ---- 置換除外リスト ----
 // 入力は 450ms の debounce と blur で自動保存する。保存は「前回保存値との差分」を
 // 最新の保存値へ適用し、他経路で同時に書かれた規則を巻き戻さない。
-async function setupSiteExclusions(storageKey) {
+// onRules は保存済みの規則が確定するたびに呼ぶ。戻り値は他のペインから使う操作。
+async function setupSiteExclusions(storageKey, onRules) {
   const input = document.getElementById('site-exclusions');
   const addButton = document.getElementById('exclusions-add-current');
   const saveState = document.getElementById('exclusions-save-state');
   if (!input || !addButton || !saveState || typeof SiteExclusions === 'undefined') return;
   const t = (key, fallback) => Localizer.t(key, undefined, fallback);
 
+  // baseline は入力欄に見えている規則、stored は最後に読み書きした保存値
   let baseline = [];
+  let stored = [];
   let saveTimer = null;
   let pendingSave = Promise.resolve(true);
 
@@ -236,22 +412,32 @@ async function setupSiteExclusions(storageKey) {
   } catch (_) {
     baseline = [];
   }
+  stored = baseline;
   input.value = baseline.join('\n');
+  onRules(baseline);
+
+  // 利用者が足した分と消した分だけを保存値へ反映する。入力欄に無い外部からの追加は残す
+  function mergeRules(latest, submitted) {
+    const before = new Set(baseline);
+    const after = new Set(submitted);
+    return SiteExclusions.normalize([
+      ...latest.filter(rule => !before.has(rule) || after.has(rule)),
+      ...submitted.filter(rule => !before.has(rule))
+    ]);
+  }
 
   async function doSave() {
     const submittedText = input.value;
     const submitted = SiteExclusions.normalize(submittedText);
-    const before = new Set(baseline);
-    const after = new Set(submitted);
-    const add = submitted.filter(rule => !before.has(rule));
-    const remove = new Set(baseline.filter(rule => !after.has(rule)));
     try {
-      const latest = await readStored();
-      const next = SiteExclusions.normalize([...latest.filter(rule => !remove.has(rule)), ...add]);
+      const next = mergeRules(await readStored(), submitted);
       await chrome.storage.local.set({ [storageKey]: next });
-      baseline = next;
+      stored = next;
+      onRules(next);
       // blur 後だけ正規化済みの表示へ揃える。入力中はカーソル位置を動かさない。
-      if (document.activeElement !== input && input.value === submittedText) input.value = next.join('\n');
+      const show = document.activeElement !== input && input.value === submittedText;
+      if (show) input.value = next.join('\n');
+      baseline = show ? next : submitted;
       saveState.textContent = t('exclusionsSaved', 'Saved');
       return true;
     } catch (e) {
@@ -281,12 +467,26 @@ async function setupSiteExclusions(storageKey) {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     const current = SiteExclusions.normalize(input.value);
     if (current.join('\n') === baseline.join('\n')) return;
-    try { chrome.storage.local.set({ [storageKey]: current }); } catch (_) {}
+    try { chrome.storage.local.set({ [storageKey]: mergeRules(stored, current) }); } catch (_) {}
   });
   input.addEventListener('blur', () => {
     // 未変更のまま focus を外しただけなら保存しない
     if (saveTimer || SiteExclusions.normalize(input.value).join('\n') !== baseline.join('\n')) save();
   });
+
+  // 未保存の入力があれば確定する。失敗したらエラー文を返す。
+  async function flush() {
+    const dirty = saveTimer || SiteExclusions.normalize(input.value).join('\n') !== baseline.join('\n');
+    const ok = await (dirty ? save() : pendingSave);
+    return ok ? null : saveState.textContent;
+  }
+
+  // textarea の内容から規則を外して保存する。編集中の入力も一緒に確定する。
+  async function remove(rules) {
+    const drop = new Set(rules);
+    input.value = SiteExclusions.normalize(input.value).filter(rule => !drop.has(rule)).join('\n');
+    return await save() ? null : saveState.textContent;
+  }
 
   addButton.addEventListener('click', async () => {
     addButton.disabled = true;
@@ -314,4 +514,6 @@ async function setupSiteExclusions(storageKey) {
       addButton.disabled = false;
     }
   });
+
+  return { flush, remove };
 }

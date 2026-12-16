@@ -117,17 +117,6 @@ for (const variant of ['default', 'notosans']) {
   });
 }
 
-test('補填の対象は http/https で除外に一致しないフレームだけ', () => {
-  const { ctx } = load();
-  const ex = ['https://discord.com/*'];
-  assert.equal(ctx.isSupplementTarget('https://x.com/home', ex), true);
-  assert.equal(ctx.isSupplementTarget('http://localhost:3000/', ex), true);
-  assert.equal(ctx.isSupplementTarget('https://discord.com/channels/1', ex), false);
-  assert.equal(ctx.isSupplementTarget('about:blank', ex), false);
-  assert.equal(ctx.isSupplementTarget('chrome://newtab/', ex), false);
-  assert.equal(ctx.isSupplementTarget(undefined, ex), false);
-});
-
 test('未初期化フレームだけに、documentId 指定でフレームごと manifest 順に注入する', async () => {
   const t = load({
     tabs: [{ id: 1, url: 'https://x.com/home' }],

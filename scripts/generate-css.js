@@ -170,8 +170,7 @@ const EDITABLE_SELECTORS = [
 // block container (button / li / td / summary 等) 自体がアイコン要素のとき、
 // 本文置換の !important で巻き添え豆腐化するのを防ぐため negation に合流させる。
 // ⚠️ 子孫ユニバーサル ' *' は付けない: negation 内の '*' は「祖先に該当要素があるか」を
-//    全要素探索させ Blink の Style recalc を 2〜4.7 倍に膨らませる
-//    (cxcx-out/improvement-report.md:164)。 自要素マッチのみなら bloom filter で枝刈りでき低コスト。
+//    全要素探索させ Blink の Style recalc を 2〜4.7 倍に膨らませる。 自要素マッチのみなら bloom filter で枝刈りでき低コスト。
 const ICON_FONT_SELECTORS = [
   // Font Awesome (4 / 5 / 6)
   '.fa', '.fas', '.far', '.fab', '.fal', '.fad',
@@ -227,7 +226,7 @@ const BODY_FORCE_TARGETS = [
 // アイコンフォント要素自体を、 自要素マッチのみで本文置換から守る。
 // ⚠️ 編集領域の子孫ユニバーサル ' *' はここに入れない (P0-3):
 //    negation 内の '*' は「祖先に編集領域があるか」を全要素探索させ Style recalc を
-//    2〜4.7 倍に膨らませる (cxcx-out/improvement-report.md:164)。
+//    2〜4.7 倍に膨らませる。
 //    子孫にある置換ターゲットは buildVariableOverrides の revert ルールで cascade 後勝ちさせて戻す。
 function buildEditableExclusionList() {
   return [

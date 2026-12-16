@@ -22,7 +22,6 @@
         <div class="header__text">
           <h1 class="title" id="popup-title" data-i18n="popupTitle">Eye-Friendly Font Replacer</h1>
         </div>
-        <select id="uiLanguage" class="weight-select header__lang" data-i18n-attr="aria-label:languageSelectLabel;title:languageSelectTitle"></select>
       </div>
     </header>
 
@@ -33,6 +32,7 @@
       <span class="tab-ink" aria-hidden="true"></span>
     </nav>
 
+    <div class="panes">
     <!-- タブ 1: 設定 -->
     <div class="pane is-active" id="pane-settings" role="tabpanel" data-pane="settings" aria-labelledby="tab-settings">
     <!-- ステータス -->
@@ -49,6 +49,18 @@
       </div>
 
       <p class="description" id="popup-description" data-i18n="popupDescription">Automatically replaces hard-to-read fonts with your preferred Japanese fonts.</p>
+
+      <!-- いまのタブが除外リストに当たるとき（説明文と入れ替える） -->
+      <div class="site-excluded" id="site-excluded" hidden>
+        <code class="site-excluded__rule" id="site-excluded-rule"></code>
+        <button class="action-btn" type="button" id="site-excluded-action"></button>
+      </div>
+
+      <!-- 再読み込みの案内と保存エラー（説明文と入れ替える。非表示の間は文言を持たせない） -->
+      <div class="save-notice" id="save-notice">
+        <span class="save-notice__text" id="save-notice-text" role="status" aria-live="polite"></span>
+        <button class="action-btn" type="button" id="reload-tab" data-i18n="popupReloadTab" hidden>Reload</button>
+      </div>
     </section>
 
     <!-- フォント設定（lockedFonts variant では非表示） -->
@@ -70,25 +82,22 @@
         <select id="mono-font" class="font-select" data-i18n-attr="aria-label:popupMonoFont" aria-label="Monospace font"></select>
         <p class="font-sample" id="mono-sample" aria-hidden="true" lang="ja">永あア Aa 123</p>
       </div>
-
-      <div class="save-notice" id="save-notice" role="status" aria-live="polite" data-i18n="popupSaveNotice">
-        Reload the page to apply the changes.
-      </div>
     </section>
     </div>
 
     <!-- タブ 2: 置換除外リスト -->
     <div class="pane" id="pane-exclusions" role="tabpanel" data-pane="exclusions" aria-labelledby="tab-exclusions" hidden>
       <section class="exclusions-card">
-        <div class="exclusions-head">
           <h2 class="exclusions-title" id="exclusions-title" data-i18n="exclusionsTitle">Font replacement exclusions</h2>
+        <p class="exclusions-desc" id="exclusions-desc" data-i18n="exclusionsDesc">Enter one rule per line. Fonts are not replaced on matching URLs or hosts.</p>
+        <div class="exclusions-actions">
+          <button id="exclusions-add-current" class="action-btn" type="button" data-i18n="exclusionsAddCurrentSite">Add current site</button>
           <span id="exclusions-save-state" class="exclusions-save-state" role="status" aria-live="polite"></span>
         </div>
-        <p class="exclusions-desc" id="exclusions-desc" data-i18n="exclusionsDesc">Enter one rule per line. Fonts are not replaced on matching URLs or hosts.</p>
-        <button id="exclusions-add-current" class="exclusions-current-btn" type="button" data-i18n="exclusionsAddCurrentSite">Add current site</button>
-        <textarea id="site-exclusions" aria-labelledby="exclusions-title" aria-describedby="exclusions-desc exclusions-help" class="exclusions-input" rows="10" maxlength="20000" spellcheck="false" autocomplete="off" placeholder="192.168.*&#10;https://photos.google.com/&#10;x.com" data-i18n-attr="placeholder:exclusionsPlaceholder"></textarea>
+        <textarea id="site-exclusions" aria-labelledby="exclusions-title" aria-describedby="exclusions-desc exclusions-help" class="exclusions-input" maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
         <p class="exclusions-help" id="exclusions-help" data-i18n="exclusionsHelp">* matches any text. URL rules apply to that path and below; host rules apply to the whole host. Reload the page to apply the changes.</p>
       </section>
+    </div>
     </div>
 
     <div class="support-footer">
@@ -101,6 +110,7 @@
     <footer class="footer">
       <span class="footer__mark" aria-hidden="true"></span>
       <p class="version" id="version">v-.-.-</p>
+      <select id="uiLanguage" class="weight-select footer__lang" data-i18n-attr="aria-label:languageSelectLabel;title:languageSelectTitle"></select>
     </footer>
   </main>
 </body>

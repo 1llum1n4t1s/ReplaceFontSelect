@@ -20,8 +20,29 @@
   "popupSaveNotice": {
     "message": "Rechargez la page pour appliquer les modifications."
   },
+  "popupReloadTab": {
+    "message": "Recharger"
+  },
+  "popupSiteExcluded": {
+    "message": "Site exclu"
+  },
+  "popupRemoveExclusion": {
+    "message": "Retirer l'exclusion"
+  },
+  "popupOpenExclusions": {
+    "message": "Ouvrir les exclusions"
+  },
   "popupSaveFailed": {
     "message": "⚠️ Échec de l’enregistrement : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "QUOTA_BYTES quota exceeded"
+      }
+    }
+  },
+  "popupLoadFailed": {
+    "message": "⚠️ Impossible de charger les réglages : $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1",
@@ -60,7 +81,7 @@
     "message": "Exclusions du remplacement de polices"
   },
   "exclusionsDesc": {
-    "message": "Saisissez une règle par ligne. Les polices ne sont pas remplacées pour les URL ou hôtes correspondants."
+    "message": "Saisissez une règle par ligne. Les polices ne sont pas remplacées pour les URL ou hôtes correspondants.\nEx. : x.com, 192.168.*, https://photos.google.com/"
   },
   "exclusionsHelp": {
     "message": "* remplace n’importe quel texte. Les règles d’URL s’appliquent à ce chemin et à ses sous-chemins ; les règles d’hôte s’appliquent à l’hôte entier. Rechargez la page pour appliquer les modifications."
@@ -79,8 +100,5 @@
   },
   "exclusionsSaved": {
     "message": "Enregistré"
-  },
-  "exclusionsPlaceholder": {
-    "message": "192.168.*\nhttps://photos.google.com/\nx.com"
   }
 }

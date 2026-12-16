@@ -20,8 +20,29 @@
   "popupSaveNotice": {
     "message": "페이지를 새로고침하면 반영됩니다."
   },
+  "popupReloadTab": {
+    "message": "새로고침"
+  },
+  "popupSiteExcluded": {
+    "message": "이 사이트는 제외 중"
+  },
+  "popupRemoveExclusion": {
+    "message": "제외 해제"
+  },
+  "popupOpenExclusions": {
+    "message": "제외 목록 열기"
+  },
   "popupSaveFailed": {
     "message": "⚠️ 저장하지 못했습니다: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "QUOTA_BYTES quota exceeded"
+      }
+    }
+  },
+  "popupLoadFailed": {
+    "message": "⚠️ 설정을 불러오지 못했습니다: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1",
@@ -60,7 +81,7 @@
     "message": "글꼴 교체 제외 목록"
   },
   "exclusionsDesc": {
-    "message": "한 줄에 규칙 하나씩 입력하세요. 일치하는 URL이나 호스트에서는 글꼴을 교체하지 않습니다."
+    "message": "한 줄에 규칙 하나씩 입력하세요. 일치하는 URL이나 호스트에서는 글꼴을 교체하지 않습니다.\n예: x.com, 192.168.*, https://photos.google.com/"
   },
   "exclusionsHelp": {
     "message": "*는 임의의 문자열과 일치합니다. URL 규칙은 해당 경로와 그 하위에 적용되고, 호스트 규칙은 호스트 전체에 적용됩니다. 페이지를 새로고침하면 반영됩니다."
@@ -79,8 +100,5 @@
   },
   "exclusionsSaved": {
     "message": "저장됨"
-  },
-  "exclusionsPlaceholder": {
-    "message": "192.168.*\nhttps://photos.google.com/\nx.com"
   }
 }

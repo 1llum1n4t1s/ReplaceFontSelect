@@ -20,8 +20,29 @@
   "popupSaveNotice": {
     "message": "ページを再読み込みすると反映されます"
   },
+  "popupReloadTab": {
+    "message": "再読み込み"
+  },
+  "popupSiteExcluded": {
+    "message": "このサイトは除外中"
+  },
+  "popupRemoveExclusion": {
+    "message": "除外を解除"
+  },
+  "popupOpenExclusions": {
+    "message": "除外リストを開く"
+  },
   "popupSaveFailed": {
     "message": "⚠️ 保存に失敗しました: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "QUOTA_BYTES quota exceeded"
+      }
+    }
+  },
+  "popupLoadFailed": {
+    "message": "⚠️ 設定を読み込めませんでした: $ERROR$",
     "placeholders": {
       "error": {
         "content": "$1",
@@ -60,7 +81,7 @@
     "message": "フォント置換の除外リスト"
   },
   "exclusionsDesc": {
-    "message": "1行に1件入力してください。登録したURLまたはホストではフォントを置換しません。"
+    "message": "1行に1件入力してください。登録したURLまたはホストではフォントを置換しません。\n例: x.com、192.168.*、https://photos.google.com/"
   },
   "exclusionsHelp": {
     "message": "* は任意の文字列に一致します。URLは指定したパス以下、ホスト名はそのホスト全体が対象です。ページを再読み込みすると反映されます。"
@@ -79,8 +100,5 @@
   },
   "exclusionsSaved": {
     "message": "保存しました"
-  },
-  "exclusionsPlaceholder": {
-    "message": "192.168.*\nhttps://photos.google.com/\nx.com"
   }
 }

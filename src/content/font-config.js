@@ -108,6 +108,13 @@ const FONT_REGISTRY = {
   siteExclusionsKey: 'siteExclusions'
 };
 
+// ---- ページの適用状態 ----
+// content script が読み込み時に適用した状態を popup が問い合わせ、保存済みの設定と比べる。
+const PAGE_STATE_MESSAGE = 'replace-font-page-state';
+function pageFontSignature(settings, excluded) {
+  return !settings.enabled || excluded ? 'off' : `${settings.bodyFont}/${settings.bodyFontWeight}/${settings.monoFont}`;
+}
+
 // ---- 置換除外リスト ----
 // popup の複数行入力・content の実行時判定・background の excludeMatches 生成で同じ判定を共有する。
 // 規則は ReplaceTranslator の自動翻訳ブラックリストと同じ:
@@ -134,8 +141,10 @@ function normalizeSiteExclusions(value) {
 }
 
 function siteExclusionGlobMatches(value, pattern, prefix) {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  try { return new RegExp(`^${escaped}${prefix ? '' : '$'}`, 'i').test(value); } catch (_e) { return false; }
+  // 正規表現は '*' が重なる規則でバックトラックし全ページを止めるため、線形の matchesGlob を使う。
+  // 照合先（URL の href・hostname・path）は ASCII なので、大文字小文字は A-Z だけそろえる。
+  const lower = (text) => text.replace(/[A-Z]+/g, (chars) => chars.toLowerCase());
+  return matchesGlob(lower(prefix ? `${pattern}*` : pattern), lower(value));
 }
 
 function siteExclusionPatternMatches(url, pattern) {
@@ -163,6 +172,56 @@ function siteExclusionMatches(urlValue, value) {
   let url;
   try { url = new URL(urlValue); } catch (_e) { return false; }
   return normalizeSiteExclusions(value).some((pattern) => siteExclusionPatternMatches(url, pattern));
+}
+
+// variant の組込み除外（manifest の exclude_matches と同じ値）。
+// background の動的登録・起動時の補填と popup の状態表示で共有する。
+function variantExcludeMatches() {
+  return typeof VARIANT !== 'undefined' && Array.isArray(VARIANT.excludeMatches) ? VARIANT.excludeMatches : [];
+}
+
+// '*' だけをワイルドカードとして扱う glob 判定（正規表現は使わない）。
+function matchesGlob(pattern, text) {
+  const parts = pattern.split('*');
+  if (parts.length === 1) return pattern === text;
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!text.startsWith(first)) return false;
+  let pos = first.length;
+  for (let i = 1; i < parts.length - 1; i++) {
+    const found = text.indexOf(parts[i], pos);
+    if (found < 0) return false;
+    pos = found + parts[i].length;
+  }
+  return text.length - last.length >= pos && text.endsWith(last);
+}
+
+function matchesPatternHost(patternHost, hostname) {
+  const host = patternHost.toLowerCase();
+  if (host === '*') return true;
+  if (host.startsWith('*.')) {
+    const base = host.slice(2);
+    return hostname === base || hostname.endsWith('.' + base);
+  }
+  return hostname === host;
+}
+
+// match pattern（<all_urls>・スキーム `*`・`*.` ホスト・パスのワイルドカード）に URL が一致するか。
+function matchesMatchPattern(pattern, url) {
+  if (pattern === '<all_urls>') return true;
+  let parsed;
+  try { parsed = new URL(url); } catch { return false; }
+  const schemeEnd = pattern.indexOf('://');
+  if (schemeEnd < 0) return false;
+  const rest = pattern.slice(schemeEnd + 3);
+  const slash = rest.indexOf('/');
+  if (slash < 0) return false;
+  const scheme = pattern.slice(0, schemeEnd);
+  const protocol = parsed.protocol.slice(0, -1);
+  const schemeOk = scheme === '*' ? (protocol === 'http' || protocol === 'https') : scheme === protocol;
+  return schemeOk &&
+    matchesPatternHost(rest.slice(0, slash), parsed.hostname) &&
+    matchesGlob(rest.slice(slash), parsed.pathname + parsed.search);
 }
 
 function siteExclusionSitePattern(urlValue) {

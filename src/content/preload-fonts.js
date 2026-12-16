@@ -80,6 +80,17 @@
   let siteExcluded = false;
   const pendingRoots = new Set();
 
+  // このページに適用した状態。null は未確定（読込中・適用できなかった）。
+  // 無効・除外のページでも答えるため、disposers では解除しない。
+  let appliedSignature = null;
+  if (window === window.top) {
+    try {
+      chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+        if (message?.type === PAGE_STATE_MESSAGE) sendResponse({ state: appliedSignature });
+      });
+    } catch (_) {}
+  }
+
   // MAIN world の inject.js へ除外確定を伝えるイベント名（inject.js の FLAG_KEY と同じ固定接頭辞）。
   const SITE_EXCLUDED_EVENT = '__rfs_7d42f8c1_site_excluded__';
 
@@ -244,7 +255,6 @@
           if (presetStyle) {
             return presetStyle.textContent;
           }
-          fixedCSSCache.delete(cacheKey);
           return null;
         }
         // フォールバック: テンプレートCSS
@@ -252,20 +262,19 @@
         const timeoutId = setTimeout(() => controller.abort(), CSS_FETCH_TIMEOUT_MS);
         const response = await fetch(TEMPLATE_CSS_URL, { signal: controller.signal });
         clearTimeout(timeoutId);
-        if (!response.ok) {
-          // 失敗した Promise をキャッシュに残さない（次回再試行可能にする）
-          fixedCSSCache.delete(cacheKey);
-          return null;
-        }
+        if (!response.ok) return null;
         const text = await response.text();
         return replaceFontPlaceholders(text);
       } catch (e) {
         log('[フォント置換] テンプレートCSS取得失敗:', e && e.message);
-        fixedCSSCache.delete(cacheKey);
         return null;
       }
     })();
     fixedCSSCache.set(cacheKey, promise);
+    // 失敗をキャッシュに残さない（次回再試行可能にする）。await なしで失敗する分岐もあるため、set の後で外す。
+    promise.then((text) => {
+      if (text === null && fixedCSSCache.get(cacheKey) === promise) fixedCSSCache.delete(cacheKey);
+    });
     return promise;
   }
 
@@ -1105,11 +1114,13 @@
       // 置換除外リストに一致: 無効時と同じく監視を畳み、注入済みの preset も外す。
       // サイト側 @font-face の削除（setupStyleSheetMonitor）より前なので、元の表示へ完全に戻る。
       releaseForExcludedSite();
+      appliedSignature = pageFontSignature(settings, true);
       runDisposers();
       return;
     }
 
     if (!settings.enabled) {
+      appliedSignature = pageFontSignature(settings, false);
       pendingRoots.clear();
       // 無効時は監視自体を畳む (shadowHostObserver / shadow DOM observer)。
       // 残すと injectCSS が新規 ShadowRoot を pendingRoots に溜め続け GC を阻害する。
@@ -1161,6 +1172,7 @@
           throw new Error('style blocked');
         }
         youtubeStyleApplied = true;
+        appliedSignature = pageFontSignature(settings, false);
         youtubeFailureCode = 'post_injection';
         head._replaceFontApplied = true;
         youtubeHeadReady = true;
@@ -1183,6 +1195,7 @@
 
     fontConfig = buildFontConfig(selectedBodyFont, selectedMonoFont, selectedBodyFontWeight);
     settingsReady = true;
+    appliedSignature = pageFontSignature(settings, false);
 
     const performInjections = () => {
       const head = document.head;

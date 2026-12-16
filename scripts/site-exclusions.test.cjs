@@ -36,6 +36,9 @@ test('ホスト+パス規則・ワイルドカード URL 規則・正規表現�
   assert.equal(SiteExclusions.matches('https://exampleXcom/', ['example.com']), false);
   assert.equal(SiteExclusions.matches('https://example.com/a(b)?c', ['example.com/a(b)?c']), true);
   assert.equal(SiteExclusions.matches('https://example.com/', ['(']), false);
+  assert.equal(SiteExclusions.matches('https://example.com/abc', ['example.com/a?c']), false);
+  // '*' を重ねた規則でも照合が終わる（正規表現では数十秒以上かかった）
+  assert.equal(SiteExclusions.matches(`https://example.com/${'a'.repeat(200)}`, ['*a*a*a*a*a*a*a*a*b']), false);
 });
 
 test('toMatchPatterns は意味が一致する素のホスト名だけを変換する', () => {
