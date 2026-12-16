@@ -6,12 +6,12 @@
 |---|---|
 | `variants/*.json` | 名前、version、Gecko ID、固定フォント、UI表示、除外サイト、成果物名を定義するバリアント正本 |
 | `manifest.template.json` / `scripts/build-variant.js` | バリアント設定から対象ブラウザ用の `manifest.json` と `src/content/variant.js` を生成 |
-| `src/content/font-config.js` | `FONT_REGISTRY`、既定値、保存値の検証、`lockedFonts`を含む設定マージを一元管理 |
+| `src/content/font-config.js` | `FONT_REGISTRY`、既定値、保存値の検証、`lockedFonts`を含む設定マージ、除外判定（利用者の除外リストとvariantの組込み除外）、ページ適用状態の表現を一元管理 |
 | `scripts/generate-css.js` | fallback・YouTube用CSSテンプレートと42通りのpreset JSを生成 |
 | `src/background/background.js` | 保存設定を読み、preset JSとShadow DOMフックの動的content script登録を同期。補填注入も担当 |
 | `src/content/preload-fonts.js` | preset CSSの再利用またはfallback CSSの解決・注入、競合font-face除去、動的フォント検出、open Shadow DOM適用、フォントpreloadを担当 |
 | `src/content/inject.js` | MAIN worldで`attachShadow`を捕捉し、open rootを通知しつつclosed rootへ直接CSSを適用 |
-| `src/popup/` | 有効状態・フォント・weightの設定UI。`chrome.storage.local`へ保存 |
+| `src/popup/` | 有効状態・フォント・weight・除外リストの設定UI。開いているタブの除外・未反映の状態も示す。`chrome.storage.local`へ保存 |
 | `@kagayoi/support-extension` / `src/shared/kagayoi-support-*` | 共有パッケージを正本として問い合わせUIのJS/CSS 5資産を同梱し、Kagayoi Supportへの送信境界を形成。申告と許可は[送信境界](security.md)を参照 |
 | `.github/workflows/publish.yml` | 版タグ`vX.Y.Z`のpushを起点に2バリアントを生成し、Chrome Web StoreとFirefox AMOへ提出 |
 
