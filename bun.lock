@@ -5,8 +5,8 @@
     "": {
       "name": "eye-friendly-font-replacer",
       "devDependencies": {
-        "@kagayoi/support-extension": "1.0.15",
-        "puppeteer": "^26.2.0",
+        "@kagayoi/support-extension": "1.0.16",
+        "puppeteer": "^26.3.0",
         "ttf2woff2": "^8.0.1",
         "web-ext": "10.10.0",
       },
@@ -78,7 +78,7 @@
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 
-    "@kagayoi/support-extension": ["@kagayoi/support-extension@1.0.15", "", { "bin": { "kagayoi-support-sync": "bin/kagayoi-support-sync.mjs" } }, "sha512-ndgpD+OwblGERO0lRJEp1aQKzoiLMexNh6OYfrtUeARrh7uqKP7SsQFh8pv2/XxSubwfYNHLOF55RmoRZV7fKA=="],
+    "@kagayoi/support-extension": ["@kagayoi/support-extension@1.0.16", "", { "bin": { "kagayoi-support-sync": "bin/kagayoi-support-sync.mjs" } }, "sha512-vlSTrTRogeiF+Sxad2lK+Q6l6t2uUe4b/2JtzwTfCpo+7NcWX5Zvtr/nw64zRgb3y7CiAbFPC6NaXUJhxYtC4A=="],
 
     "@mdn/browser-compat-data": ["@mdn/browser-compat-data@8.1.10", "", {}, "sha512-hz+rLSYXWOcBI8OF+xMzVpA1vxbtYbYSPLPiw/IhKMTiKL7L5+YuyGDPr+QKhnRsgYERxvi4MYc0J74JTakD7A=="],
 
@@ -510,9 +510,9 @@
 
     "pupa": ["pupa@3.3.0", "", { "dependencies": { "escape-goat": "4.0.0" } }, "sha512-LjgDO2zPtoXP2wJpDjZrGdojii1uqO0cnwKoIoUzkfS98HDmbeiGmYiXo3lXeFlq2xvne1QFQhwYXSUCLKtEuA=="],
 
-    "puppeteer": ["puppeteer@26.2.0", "", { "dependencies": { "@puppeteer/browsers": "3.3.3", "chromium-bidi": "157.0.8090-0", "devtools-protocol": "0.0.1756183", "lilconfig": "^3.1.5", "puppeteer-core": "26.2.0", "typed-query-selector": "^2.12.4" }, "hasInstallScript": true, "bin": { "puppeteer": "lib/puppeteer/node/cli.js" } }, "sha512-s5cAuGAVdCHwvEEnBnK4mlqLB+PJ1YJrNbjZt9Krq9fQTF8/jYy4VPpOH/pCxjm8OFnl3zcLQxwF/SmeoGEHjw=="],
+    "puppeteer": ["puppeteer@26.3.0", "", { "dependencies": { "@puppeteer/browsers": "3.3.3", "chromium-bidi": "157.0.8090-0", "devtools-protocol": "0.0.1756183", "lilconfig": "^3.1.5", "puppeteer-core": "26.3.0", "typed-query-selector": "^2.12.4" }, "bin": { "puppeteer": "lib/puppeteer/node/cli.js" } }, "sha512-iWNC3uTws+gbfsUpPvS2CYWCamdHxCDvGZwZPMLpHzF7a4EgfiY9wYJPmvCQ/pVv3tUw9lTuiHHWSd3vQvMVMw=="],
 
-    "puppeteer-core": ["puppeteer-core@26.2.0", "", { "dependencies": { "@puppeteer/browsers": "3.3.3", "chromium-bidi": "157.0.8090-0", "devtools-protocol": "0.0.1756183", "typed-query-selector": "^2.12.4", "webdriver-bidi-protocol": "1.0.2", "ws": "^8.23.1" } }, "sha512-MZeTcd4GyhaKvARtB5evhyVeqnHiGa8Y5X5T98DBJvAA6T2iVr+vDkt5j0PdUi/5m9WZYTspmKbvSkp4jH9d9Q=="],
+    "puppeteer-core": ["puppeteer-core@26.3.0", "", { "dependencies": { "@puppeteer/browsers": "3.3.3", "chromium-bidi": "157.0.8090-0", "devtools-protocol": "0.0.1756183", "typed-query-selector": "^2.12.4", "webdriver-bidi-protocol": "1.0.2", "ws": "^8.23.1" } }, "sha512-FUwJEAhsIpKZQ6OMI6TkoxLUqbBaxIb7wHgiZ4hmL5efv6IQY56NiIf7m3YWRvdoVn0KeTWXEGJQEnEreSo/ig=="],
 
     "quick-format-unescaped": ["quick-format-unescaped@4.0.4", "", {}, "sha512-tYC1Q1hgyRuHgloV/YXs2w15unPVh8qfu/qCTfhTYamaw7fyhumKa2yGpdSo87vY32rIclj+4fWYQXUMs9EHvg=="],
 

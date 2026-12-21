@@ -27,8 +27,8 @@
     "test:startup": "bun test ./scripts/startup-injection.test.cjs"
   },
   "devDependencies": {
-    "@kagayoi/support-extension": "1.0.15",
-    "puppeteer": "^26.2.0",
+    "@kagayoi/support-extension": "1.0.16",
+    "puppeteer": "^26.3.0",
     "ttf2woff2": "^8.0.1",
     "web-ext": "10.10.0"
   },
