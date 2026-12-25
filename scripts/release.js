@@ -187,6 +187,12 @@ async function main() {
   const newVersion = bumpPatch(oldVersion);
   const tag = `v${newVersion}`;
 
+  // README の版バッジは版と一緒に更新する。置換先が無ければ、何も書き換える前に停止する。
+  const readmePath = path.join(ROOT, 'README.md');
+  const badgePattern = /(img\.shields\.io\/badge\/version-)\d+\.\d+\.\d+(?=-)/g;
+  const readme = fs.readFileSync(readmePath, 'utf8');
+  if (!readme.match(badgePattern)) fail('README.md の版バッジが見つからないため停止します（何も変更していません）。');
+
   // 表示
   console.log('\n📋 リリース計画 (全 variant 同期):');
   console.log(`   version: ${oldVersion} → ${newVersion}`);
@@ -198,6 +204,9 @@ async function main() {
   // リモートに同名タグがあれば abort (既存タグの付け替え・上書きはしない)
   const existsRemote = runQuiet(`git ls-remote --tags origin refs/tags/${tag}`);
   if (existsRemote) fail(`リモートに既に ${tag} が存在します。手動で確認するか variants/*.json を手で minor/major bump してください。`);
+
+  // ローカルにだけ同名タグが残っていると main の push 後に git tag が失敗するため、何も書き換える前に止める。
+  if (runQuiet(`git tag --list ${tag}`)) fail(`ローカルに ${tag} が残っています（リモートにはありません）。指すコミットを確認し、不要なら git tag -d ${tag} で消してから再実行してください（何も変更していません）。`);
 
   if (!await confirm('続行しますか？')) {
     console.log('中止しました。');
@@ -226,10 +235,14 @@ async function main() {
     }
   }
 
+  if (!DRY_RUN) fs.writeFileSync(readmePath, readme.replace(badgePattern, `$1${newVersion}`), 'utf8');
+  console.log(`✏️  README.md: 版バッジ → ${newVersion}`);
+
   // 3. main に commit + push
   const stagedFiles = [
     ...variants.map(v => `variants/${v.name}.json`),
-    ...(pkgUpdated ? ['package.json'] : [])
+    ...(pkgUpdated ? ['package.json'] : []),
+    'README.md'
   ].join(' ');
   const commitMsg = `v${newVersion} をリリース`;
   run(`git add ${stagedFiles}`, { modifyState: true });
@@ -238,7 +251,15 @@ async function main() {
 
   // 4. 軽量タグ v<X.Y.Z> を付け、そのタグだけを push (publish.yml のトリガー)
   run(`git tag ${tag}`, { modifyState: true });
-  run(`git push --no-follow-tags origin refs/tags/${tag}`, { modifyState: true });
+  try {
+    run(`git push --no-follow-tags origin refs/tags/${tag}`, { modifyState: true });
+  } catch (error) {
+    fail(
+      `main は push 済みですが、タグ ${tag} の push に失敗しました: ${error.message}\n` +
+      `  このスクリプトを再実行すると版がもう一度上がるので再実行せず、refs/tags/${tag} だけを push してください:\n` +
+      `  git push --no-follow-tags origin refs/tags/${tag}`
+    );
+  }
 
   console.log('\n🎉 リリースキックオフ完了！');
   console.log(`   GitHub Actions が matrix strategy で variant 並列公開:`);

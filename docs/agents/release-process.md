@@ -4,11 +4,13 @@
 
 - `bun --bun run release`（`scripts/release.js`、`--dry-run`/`-n`、`--yes`/`-y`）は `variants/*.json` の版を patch +1 し、main へ commit・push して、同じ commit に軽量タグ `v<X.Y.Z>` を付け、そのタグだけを push する（`git push --tags` は使わない）。タグ push が `publish.yml` を起動し、matrix で default + notosans を並列公開する。
 - 実行は clean かつリモートと同期済みの main から。同名タグがリモートにあれば abort し、タグの付け替え・force push はしない。preset JS と `manifest.json` は CI がビルドで生成する。
-- minor / major は `/vava` で版を決め、全 `variants/*.json` と `package.json` を手動で更新して main に commit・push し、同じ commit に軽量タグを付けてそのタグだけを push する（`release.js` は使わない）。タグ push はストア提出を起動するため、公開依頼の範囲でのみ行う。patch の `/vava` は `release.js` に委譲する。
+- minor / major は `/vava` で版を決め、全 `variants/*.json`・`package.json`・`README.md` の版バッジを手動で更新して main に commit・push し、同じ commit に軽量タグを付けてそのタグだけを push する（`release.js` は使わない）。タグ push はストア提出を起動するため、公開依頼の範囲でのみ行う。patch の `/vava` は `release.js` に委譲する。
 
 ## 失敗時のリカバリー
 
 版タグの新規 push だけが自動提出を開始する。修復 push や rerun は提出を開始しない。同一 job で Chrome が失敗すると後続の Firefox は skip される。
+
+`release.js` で main の push 後にタグの push だけが失敗した場合は、再実行せず（版がもう一度上がる）`git push --no-follow-tags origin refs/tags/v<X.Y.Z>` でそのタグだけを push する。
 
 1. 各 variant・ストアの提出状態をストアと Actions で確認し、未提出・再提出が必要な対象を特定する。受付済みか不明な間は再提出しない。
 2. 版タグは動かさない（削除・付け替え・force push 禁止）。コード・workflow の修正が要るなら patch を上げて新タグで公開し直す（/vava）。runner・外部障害・secret・Environment など修正不要な原因は解消し、タグの 40 桁 SHA を確認する。

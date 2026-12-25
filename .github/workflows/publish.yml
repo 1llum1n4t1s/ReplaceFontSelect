@@ -31,7 +31,7 @@ on:
         required: true
         options: [chrome, firefox]
       expected_sha:
-        description: 照合済みの release source SHA（修復後は FIX_SHA）
+        description: 版タグが指す40桁SHA
         type: string
         required: true
 
@@ -260,7 +260,7 @@ jobs:
           EXTENSION_ID: ${{ steps.ext.outputs.extension_id }}
           VARIANT: ${{ matrix.variant }}
           BRANCH_VERSION: ${{ steps.parse.outputs.version }}
-        # integrity 検証済みの固定 CLI に、検証した同じ ZIP path を渡す。
+        # PowerShell の HTTP publisher (Publish-Cws.ps1) に、検証した同じ ZIP path と SHA-256 を渡す。
         run: |
           pwsh -NoProfile -File scripts/Test-PublishCws.ps1 -WorkDirectory "$RUNNER_TEMP/cws-publisher-tests"
           VERIFY_RECEIPT_PATH="$RUNNER_TEMP/chrome-verified.json" bun scripts/verify-release-archive.js verify "$VARIANT" "$BRANCH_VERSION" "$CHROME_SOURCE_DIR" "$ZIP_PATH" chrome

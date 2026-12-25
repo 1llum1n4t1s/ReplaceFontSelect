@@ -43,10 +43,19 @@ if (target === "all" && hasOption("--out")) {
   process.exit(2);
 }
 
+/** 終了コードを保って終える。all generate の途中失敗では、先に default の manifest へ戻す。 */
+function exitWith(code) {
+  if (target === "all" && command === "generate") {
+    const restored = run([path.join(repoRoot, "scripts", "build-variant.js"), "default"]);
+    if (restored !== 0) console.error(`default の manifest へ戻せませんでした（終了コード ${restored}）`);
+  }
+  process.exit(code);
+}
+
 for (const variant of targets) {
   if (command === "generate") {
     const code = run([path.join(repoRoot, "scripts", "build-variant.js"), variant]);
-    if (code !== 0) process.exit(code);
+    if (code !== 0) exitWith(code);
   }
   const imagesDir = path.join(repoRoot, "webstore", "images", variant);
   const args = [path.join(here, "vitrina", "vitrina.mjs"), command, "--repo", repoRoot, "--config", path.join(here, `store-assets.${variant}.json`)];
@@ -57,5 +66,5 @@ for (const variant of targets) {
   }
   args.push(...extra);
   const code = run(args);
-  if (code !== 0) process.exit(code);
+  if (code !== 0) exitWith(code);
 }

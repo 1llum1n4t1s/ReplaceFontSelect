@@ -60,7 +60,7 @@
 |---|---|
 | **UDEV Gothic JPDOC**（デフォルト） | BIZ UDゴシック + JetBrains Mono ベース。濁点・半濁点の判別がしやすく、コードの可読性に優れます。 |
 | **PlemolJP** | IBM Plex Mono + IBM Plex Sans JP ベース。プログラミングと日本語の両方に最適化されています。 |
-| **Moralerspace Neon JPDOC** | JetBrains Mono + IBM Plex Sans JP ベースの合成フォント。コーディング向けにデザインされた等幅フォントです。 |
+| **Moralerspace Neon JPDOC** | Monaspace Neon + IBM Plex Sans JP ベースの合成フォント。コーディング向けにデザインされた等幅フォントです。 |
 
 > 本文フォントは **Regular (400)** と **Medium (500)** から太さを選択できます（デフォルト: Regular）。等幅フォントは Regular (400) 固定です。Bold はそのまま維持されます。
 

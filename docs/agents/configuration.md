@@ -19,7 +19,7 @@
 7. 次の variant 列挙箇所すべてに新 variant を追加する
    - `publish.yml`: `workflow_dispatch.inputs.variant.options`、`strategy.matrix.variant`、`対象を選択` と EXTENSION_ID 決定の `case` 文（`CWS_EXTENSION_ID_<UPPER>` の env も）
    - `cws-submit.yml`: `strategy.matrix.variant` と extension ID の `case` 文（env も）
-   - `verify.yml` と `dependency-validation.yml`: `build:<name>` ステップ
+   - `verify.yml` と `dependency-validation.yml`: `build:<name>` ステップ（`verify.yml` の配布 stage 検証ループと `scripts/startup-injection.test.cjs` は `variants/*.json` から列挙するので追加不要）
    - `webstore/run-vitrina.mjs`: `VARIANTS` 配列
 8. GitHub Secrets に `CWS_EXTENSION_ID_<UPPER>` を登録
 9. `variants/<新>.json` の `version` を default と同じ値に揃える

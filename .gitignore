@@ -18,11 +18,11 @@ manifest.json
 src/content/variant.js
 # _locales は l10n/shared/<code>.json + variants/<name>.json の locales から variant ごとに生成する。
 _locales/
+# popup の default テーマ用 @font-face（variant ごとに内容が変わる）
+src/popup/theme-fonts.css
 
 # Generated icons (from scripts/generate-icons.js)
-# 旧パス: icons/icon-*.png は variant 化前の生成物。
-# 新パス: icons/<variant>/icon-*.png （variant ごとに SVG から再生成される）
-icons/icon-*.png
+# icons/<variant>/icon-*.png は variant ごとに SVG から再生成される。
 icons/*/icon-*.png
 
 # OS files
@@ -61,6 +61,3 @@ src/css/youtube-override.css
 
 # 生成された preset JS 42 個 (generate-css.js が生成、 ビルド時に毎回再生成)
 src/css/preset-*.js
-
-# wrangler のローカル状態キャッシュ (web/ のデプロイ時に生成される)
-web/.wrangler/

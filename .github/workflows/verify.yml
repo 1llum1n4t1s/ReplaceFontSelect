@@ -43,10 +43,14 @@ jobs:
         run: bun run deps
       - name: Validate dependency security patches
         run: bun run test:dependencies
+      - name: Validate dependency validation workflow
+        run: bun test ./scripts/verify-dependency-validation.cjs
       - name: Site exclusion rules
         run: bun --bun run test:exclusions
       - name: Startup injection
         run: bun --bun run test:startup
+      - name: Popup settings
+        run: bun --bun run test:popup
       - name: Check support assets
         run: bun --bun run check:support
       - name: Build default variant
@@ -64,7 +68,8 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/package-verify"
           export RELEASE_ZIP_PYTHON=python
-          for variant in default notosans; do
+          for file in variants/*.json; do
+            variant=$(basename "$file" .json)
             version=$(bun -p "require('./variants/${variant}.json').version")
             for platform in chrome firefox; do
               if [ "$platform" = firefox ]; then

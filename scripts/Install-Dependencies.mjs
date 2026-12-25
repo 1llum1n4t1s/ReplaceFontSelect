@@ -18,4 +18,5 @@ const result = Bun.spawnSync({
   stdio: ['inherit', 'inherit', 'inherit'],
 });
 if (result.error) throw result.error;
-process.exit(result.exitCode);
+// シグナル終了では exitCode が null になるので、成功扱いにしない。
+process.exit(result.exitCode ?? 1);

@@ -74,12 +74,13 @@ async function generateIcons() {
   // シード済みの一時プロファイルを渡し、終了時に片付ける。理由は scripts/chrome-profile-seed.mjs を参照。
   const { createSeededProfile, removeSeededProfile } = await import('./chrome-profile-seed.mjs');
   const userDataDir = createSeededProfile('rfs-icons');
-  const browser = await puppeteer.launch({
-    headless: true,
-    userDataDir,
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
-  });
+  let browser;
   try {
+    browser = await puppeteer.launch({
+      headless: true,
+      userDataDir,
+      args: ['--no-sandbox', '--disable-setuid-sandbox']
+    });
     for (const size of sizes) {
       const outputPath = path.join(iconsDir, `icon-${size}x${size}.png`);
       const page = await browser.newPage();
@@ -98,8 +99,11 @@ async function generateIcons() {
       console.log(`✅ ${size}x${size} アイコンを生成しました: ${path.basename(outputPath)}`);
     }
   } finally {
-    await browser.close();
-    removeSeededProfile(userDataDir);
+    try {
+      await browser?.close();
+    } finally {
+      removeSeededProfile(userDataDir);
+    }
   }
 
   console.log('\n🎉 アイコン生成が完了しました！');
