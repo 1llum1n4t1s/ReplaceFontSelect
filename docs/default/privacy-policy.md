@@ -1,6 +1,6 @@
 # プライバシーポリシー / Privacy Policy
 
-最終更新日: 2026年11月15日 / Last Updated: November 15, 2026
+最終更新日: 2026年12月25日 / Last Updated: December 25, 2026
 
 ---
 
@@ -19,7 +19,7 @@
 
 「目に優しいフォント置換」は、ウェブページ上の読みづらいフォントをユーザーが選択したフォントに自動置換するブラウザ拡張機能です。本文用 7 種類・等幅用 3 種類のフォントから選択できます。置換はユーザーが選んだフォントが持つグリフ範囲に従い、そのフォントに含まれない文字（アラビア文字・タイ文字など一部言語）は CSS font fallback によって元サイト指定のフォントへ自動的に戻ります。
 
-> **重要:** フォント置換の動作で**個人データを収集・送信することはありません**。フォント選択設定のみをブラウザのローカルストレージに保存し、置換処理はブラウザ内で完結します。外部への送信は、利用者が自分でお問い合わせフォームを送信したときだけ発生します（「お問い合わせフォーム」の項を参照）。
+> **重要:** フォント置換の動作で**個人データを収集・送信することはありません**。フォント置換のために保存するのはフォント選択や表示言語などの拡張機能の設定だけで、置換処理はブラウザ内で完結します。このほか、お問い合わせフォームの入力中の下書き（ブラウザのメモリ上だけ）と認証情報を保存します。外部への送信は、利用者が自分でお問い合わせフォームを操作（確認コードの請求と送信）したときだけ発生します（「お問い合わせフォーム」の項を参照）。
 
 ### 収集しないデータ
 
@@ -42,10 +42,13 @@
 - 選択された等幅フォントキー（例: `udev-gothic-jpdoc`）
 - 利用者が「除外リスト」に入力した、置換を行わないサイトの規則（サイト名や URL の一覧）
 - 登録済みプリセット CSS のフラグ（boolean、内部状態）
+- 利用者が選択した表示言語と、その言語の表示文言（言語を選択した場合。作り直しの判定に使う拡張機能の版を含み、言語コードの控えは拡張機能オリジンの `localStorage` にも保存します）
 
 このデータはブラウザ内にのみ保存され、外部サーバーへの送信は一切行いません。
 
 お問い合わせでメール認証に成功した場合は、認証済みメールアドレス、アクセストークン、有効期限を拡張機能オリジンの `localStorage` に保存します。期限切れまたは不正なセッション情報は削除されます。この情報はお問い合わせ API の認証以外には使用しません。
+
+お問い合わせフォームの入力中の内容は、ポップアップが閉じても続きから入力できるように、下書きとして `chrome.storage.session`（ブラウザのメモリ上だけの保存領域で、ディスクには書きません）に保存します。保存する項目は、お名前、メールアドレス、件名、本文、問い合わせ種別、認証済みアカウントのメールアドレス、確認コードを請求したメールアドレスと時刻、二重の受付を防ぐ識別子（冪等キー）です。確認コードと認証トークンは下書きに含めません。下書きは、送信が完了したとき、お名前・メールアドレス・件名・本文をすべて空にしたとき、下書きと異なるアカウントで認証された状態でフォームを開き直したとき、ブラウザを終了したとき、拡張機能を再読み込み・更新・無効化・削除したときに消えます。下書きそのものが外部へ送られることはありません。入力内容は送信の操作をするまで Kagayoi Support へ送りません（確認コードを請求したときは、メールアドレスだけを送ります）。
 
 ### お問い合わせフォーム
 
@@ -64,7 +67,7 @@ Firefox では、個人識別情報（メールアドレス・お名前）と認
 | 権限 | 理由 |
 |---|---|
 | `<all_urls>` (host_permissions) | ユーザーが訪問するすべてのウェブページでフォント置換を実行するため。データの収集や送信には使用しません。 |
-| `storage` | フォント設定、置換を行わないサイトの除外リスト、およびプリセット登録済みかを示す内部フラグの保存に使用します。 |
+| `storage` | フォント設定、置換を行わないサイトの除外リスト、プリセット登録済みかを示す内部フラグ、選択した表示言語とその表示文言、およびお問い合わせフォームの入力中の下書き（メモリ上のみ）の保存に使用します。 |
 | `scripting` | 有効時に、同梱プリセット CSS と Shadow DOM 検出用スクリプトを `chrome.scripting.registerContentScripts` で登録するため。外部コードの取得や動的コード生成は行いません。 |
 
 ### 第三者への情報提供
@@ -88,7 +91,7 @@ Both are built from the same source and have the same data collection, external 
 
 "目に優しいフォント置換" (Eye-Friendly Font Replacer) is a browser extension that automatically replaces hard-to-read fonts on web pages with user-selected fonts. Users can choose from **7 body fonts and 3 monospace fonts**. Replacement follows the glyph coverage of the user-selected font; characters outside that coverage (e.g., Arabic, Thai) automatically fall back to the site's original font via the standard CSS font cascade.
 
-> **Important:** Font replacement **collects and transmits no personal data**. Only font selection preferences are saved locally in the browser. The only outbound transmission happens when you submit the contact form yourself (see "Contact form").
+> **Important:** Font replacement **collects and transmits no personal data**. For font replacement, only extension settings such as font selection and display language are saved. In addition, the draft of what you type into the contact form (in browser memory only) and authentication data are stored. Outbound transmission happens only when you use the contact form yourself (requesting a verification code or submitting; see "Contact form").
 
 ### Data We Do NOT Collect
 
@@ -111,10 +114,13 @@ This extension uses `chrome.storage.local` to store only:
 - Selected monospace font key (e.g. `udev-gothic-jpdoc`)
 - Site exclusion list: the site names or URL rules you enter to skip font replacement
 - A boolean flag indicating whether preset CSS was registered (internal state)
+- The display language you select and its UI strings (only if you choose a language; includes the extension version used to decide when to rebuild them, and a copy of the language code is also kept in the extension origin's `localStorage`)
 
 This data is stored only within the browser and is never transmitted to external servers.
 
 After successful email verification, the verified email address, access token, and expiration time are stored in the extension origin's `localStorage`. Expired or invalid session data is removed. This data is used only to authenticate requests to the support API.
+
+So that you can continue after the popup closes, what you are typing into the contact form is saved as a draft in `chrome.storage.session` (a storage area held only in browser memory and never written to disk). The saved items are your name, email address, subject, message, inquiry category, the email address of the verified account, the email address and time of the verification-code request, and an identifier that prevents duplicate submissions (idempotency key). The draft does not include the verification code or the authentication token. It is erased when the submission completes, when you empty the name, email address, subject, and message fields, when you reopen the form while verified as an account that differs from the draft, when you close the browser, and when the extension is reloaded, updated, disabled, or removed. The draft itself is never sent anywhere. What you typed is not sent to Kagayoi Support until you submit it (requesting a verification code sends only your email address).
 
 ### Contact form
 
@@ -133,7 +139,7 @@ Firefox requests permission to transmit personally identifying information (emai
 | Permission | Reason |
 |---|---|
 | `<all_urls>` (host_permissions) | Required to run font replacement on every page the user visits. Never used for data collection. |
-| `storage` | Used to persist font settings, the site exclusion list, and an internal flag indicating preset-registration status. |
+| `storage` | Used to persist font settings, the site exclusion list, an internal flag indicating preset-registration status, the selected display language with its UI strings, and the draft of the contact form (in memory only). |
 | `scripting` | Used while enabled to register the bundled preset CSS and Shadow DOM detector via `chrome.scripting.registerContentScripts`. No remote code is fetched or evaluated. |
 
 ### Third-Party Data Sharing

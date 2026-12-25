@@ -145,10 +145,10 @@
         <!-- Japanese Version -->
         <section id="ja">
             <h1>プライバシーポリシー</h1>
-            <p class="date">最終更新日: 2026年9月5日</p>
+            <p class="date">最終更新日: 2026年12月25日</p>
 
             <div class="info-box">
-                <p><strong>重要:</strong> この拡張機能は、利用者が自分でお問い合わせフォームを送信したときを除き<span class="highlight">一切のユーザーデータを収集・保存・送信しません</span>。フォント置換の処理はすべてあなたのブラウザ内でローカルに完結します。</p>
+                <p><strong>重要:</strong> この拡張機能は、利用者が自分でお問い合わせフォームを操作（確認コードの請求と送信）したときを除き<span class="highlight">一切のユーザーデータを収集・送信しません</span>。拡張機能の設定、お問い合わせフォームの入力中の下書き（ブラウザのメモリ上だけ）と認証情報は、ブラウザ内に保存します。フォント置換の処理はすべてあなたのブラウザ内でローカルに完結します。</p>
             </div>
 
             <div class="section">
@@ -188,7 +188,7 @@
                 <ul>
                     <li><strong>フォント置換の処理はブラウザ内で完結</strong>：外部サーバーへの通信は、利用者がお問い合わせフォームを送信したときだけ発生します</li>
                     <li><strong>フォントファイルは拡張機能内に同梱</strong>：外部からのフォント読み込みは行いません</li>
-                    <li><strong>必要最小限の保存</strong>：フォント設定・除外リスト・内部状態はブラウザ内に保存し、お問い合わせの認証セッション・本文・返信はサポート提供に必要な範囲で保存します</li>
+                    <li><strong>必要最小限の保存</strong>：フォント設定・除外リスト・内部状態と、選択した表示言語とその表示文言（言語コードの控えは localStorage）はブラウザ内に保存し、お問い合わせの認証セッション・本文・返信はサポート提供に必要な範囲で保存します</li>
                 </ul>
             </div>
 
@@ -212,6 +212,7 @@
                     <li>ブラウザの種類とバージョン、OS の種類とバージョン、CPU アーキテクチャ（不具合の調査と問い合わせ対応に使用。Firefox では許可した場合のみ）</li>
                 </ul>
                 <p>初回はメールで届く6桁の確認コードを Kagayoi Support へ送信して本人確認します。認証後の問い合わせと返信は、利用者本人とサポート担当者が確認できるよう Kagayoi Support に保存します。認証済みメールアドレス、アクセストークン、有効期限は拡張機能オリジンの localStorage に保存し、期限切れまたは不正なセッションは削除します。閲覧中のページの内容やフォント設定は送信しません。</p>
+                <p>お問い合わせフォームの入力中の内容は、ポップアップが閉じても続きから入力できるように、下書きとして <code>chrome.storage.session</code>（ブラウザのメモリ上だけの保存領域で、ディスクには書きません）に保存します。保存する項目は、お名前、メールアドレス、件名、本文、問い合わせ種別、認証済みアカウントのメールアドレス、確認コードを請求したメールアドレスと時刻、二重の受付を防ぐ識別子（冪等キー）です。確認コードと認証トークンは下書きに含めません。下書きは、送信が完了したとき、お名前・メールアドレス・件名・本文をすべて空にしたとき、下書きと異なるアカウントで認証された状態でフォームを開き直したとき、ブラウザを終了したとき、拡張機能を再読み込み・更新・無効化・削除したときに消えます。下書きそのものが外部へ送られることはありません。入力内容は送信の操作をするまで Kagayoi Support へ送りません（確認コードを請求したときは、メールアドレスだけを送ります）。<code>storage</code> 権限は、拡張機能の設定とこの下書きの保存に使用します。</p>
                 <p>Firefox では、個人識別情報（メールアドレス・お名前）と認証情報の送信許可を、インストール時またはこの権限が追加される更新時に求めます。この許可は拡張機能の利用に必須ですが、実際の送信は利用者がお問い合わせを行った場合だけです。個人的な通信内容の送信許可は、お問い合わせの初回送信前に別途求めます。この任意の許可を拒否した場合、お問い合わせ情報は送信されず、フォント置換は引き続き利用できます。</p>
             </div>
 
@@ -249,10 +250,10 @@
         <!-- English Version -->
         <section id="en" lang="en">
             <h1>Privacy Policy</h1>
-            <p class="date">Last Updated: September 5, 2026</p>
+            <p class="date">Last Updated: December 25, 2026</p>
 
             <div class="info-box">
-                <p><strong>Important:</strong> Except for a contact form you submit yourself, this extension <span class="highlight">does not collect, store, or transmit any user data</span>. All font-replacement processing is done locally within your browser.</p>
+                <p><strong>Important:</strong> Except when you use the contact form yourself (requesting a verification code or submitting), this extension <span class="highlight">does not collect or transmit any user data</span>. Extension settings, the draft of what you type into the contact form (in browser memory only), and authentication data are stored inside the browser. All font-replacement processing is done locally within your browser.</p>
             </div>
 
             <div class="section">
@@ -284,7 +285,7 @@
                 <p>This extension performs the following processes locally:</p>
                 <ul>
                     <li>Detects font settings on web pages</li>
-                    <li>Replaces specific Japanese fonts (MS Gothic, Meiryo, Yu Gothic, etc.) with Noto Sans font when detected</li>
+                    <li>Replaces specific Japanese fonts (MS Gothic, Meiryo, Yu Gothic, etc.) with the Japanese font you selected when detected</li>
                     <li>Also replaces fonts within dynamically added iframes</li>
                 </ul>
 
@@ -292,7 +293,7 @@
                 <ul>
                     <li><strong>Font replacement is done within the browser</strong>: External communication occurs only when you submit the contact form</li>
                     <li><strong>Font files are bundled with the extension</strong>: No external font loading</li>
-                    <li><strong>Minimal storage</strong>: Font settings, the site exclusion list, and internal state stay in the browser; support session data, inquiries, and replies are stored only as needed to provide support</li>
+                    <li><strong>Minimal storage</strong>: Font settings, the site exclusion list, internal state, and the selected display language with its UI strings (with a copy of the language code in localStorage) stay in the browser; support session data, inquiries, and replies are stored only as needed to provide support</li>
                 </ul>
             </div>
 
@@ -316,6 +317,7 @@
                     <li>Browser type and version, OS type and version, and CPU architecture (used to investigate issues and respond to inquiries; on Firefox, only if you allow it)</li>
                 </ul>
                 <p>On first use, the six-digit code delivered by email is sent to Kagayoi Support to verify you. After verification, Kagayoi Support stores the inquiry and replies so that you and support staff can access them. The verified email address, access token, and expiration time are stored in the extension origin's localStorage; expired or invalid sessions are removed. The content of pages you browse and your font settings are never sent.</p>
+                <p>So that you can continue after the popup closes, what you are typing into the contact form is saved as a draft in <code>chrome.storage.session</code> (a storage area held only in browser memory and never written to disk). The saved items are your name, email address, subject, message, inquiry category, the email address of the verified account, the email address and time of the verification-code request, and an identifier that prevents duplicate submissions (idempotency key). The draft does not include the verification code or the authentication token. It is erased when the submission completes, when you empty the name, email address, subject, and message fields, when you reopen the form while verified as an account that differs from the draft, when you close the browser, and when the extension is reloaded, updated, disabled, or removed. The draft itself is never sent anywhere. What you typed is not sent to Kagayoi Support until you submit it (requesting a verification code sends only your email address). The <code>storage</code> permission is used to save extension settings and this draft.</p>
                 <p>Firefox requests permission to transmit personally identifying information (email address and name) and authentication information during installation, or when an update adds these permissions. These permissions are required to use the extension, but data is only sent when you submit a support inquiry. Permission to transmit personal communications is requested separately before the first inquiry transmission. If you decline this optional permission, inquiry data is not sent and font replacement remains available.</p>
             </div>
 
