@@ -662,6 +662,37 @@ for (const media of ['print', '(min-width: 1000px)']) {
   });
 }
 
+for (const when of ['before', 'after']) {
+  test(`サイトがスクリプトで足した競合 face より拡張フォントが優先される (${when})`, BROWSER_TEST, async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(origin);
+      const add = () => page.evaluate(async () => {
+        for (const [family, weight] of [['Chirp', '400'], ['Chirp', '100 599'], ['SiteOnly', '400'], ['Noto Sans JP', '400']]) {
+          const face = new FontFace(family, 'url(/src/fonts/MPLUSRounded1c-Regular.woff2)', { weight });
+          document.fonts.add(face);
+          await face.load();
+        }
+      });
+      if (when === 'before') await add();
+      await page.evaluate(base => {
+        document.querySelector('#probe').style.setProperty('font-family', 'Chirp', 'important');
+        window.chrome = { runtime: { getURL: p => `${base}/${p}` } };
+      }, origin);
+      await page.addScriptTag({ path: path.join(root, 'src/css/preset-ibm-plex-sans-jp-udev-gothic-jpdoc-w400.js') });
+      await monitor(page);
+      if (when === 'after') await add();
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      const fonts = await renderedFonts(page);
+      assert.ok(fonts.length && !fonts.some(name => name.includes('Rounded')), JSON.stringify(fonts));
+      // 置換対象でない family と、同居する他 variant の先読み face にあたる書体名は残す
+      const kept = await page.evaluate(() => ['SiteOnly', 'Noto Sans JP'].map(name => Array.from(document.fonts)
+        .some(face => face.family.replace(/"/g, '') === name && face.weight === '400')));
+      assert.deepEqual(kept, [true, true]);
+    } finally { await page.close(); }
+  });
+}
+
 test('next/font の名前からアイコンフォントを判別し、一般の書体名には当てない', () => {
   const { isIconFontName } = require('../src/content/font-config.js');
   const table = {

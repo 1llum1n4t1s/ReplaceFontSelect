@@ -616,8 +616,8 @@
 
   // 監視が動いている間は、検出した動的 family を競合 @font-face の対象にも加える。
   let addCompetingFamilies = null;
-  // 読めないシートがあるページで、face が読み込まれたら上書きを確認し直す。
-  let recheckUnreadableFaces = null;
+  // face が読み込まれたら、サイトのスクリプトが足した競合 face と、読めないシートの上書きを確認し直す。
+  let recheckLoadedFaces = null;
 
   // 本文/等幅それぞれの Regular・Bold の src と軸指定。
   function dynamicFamilySources(name) {
@@ -731,7 +731,7 @@
     const onLoadingDone = (event) => {
       if (hasUninjectedDynamicFace(event)) lastScannedFontsSize = -1;
       scheduleScan();
-      recheckUnreadableFaces?.();
+      recheckLoadedFaces?.();
     };
     try {
       document.fonts.addEventListener('loadingdone', onLoadingDone);
@@ -859,6 +859,8 @@
     let unreadableSheetSeen = false;
     let processedSheets = new WeakSet();
     const overriddenFaces = new Set();
+    const registryNames = new Set([FONT_REGISTRY.body, FONT_REGISTRY.mono]
+      .flatMap((fonts) => Object.values(fonts).map((font) => font.name.toLowerCase())));
 
     function addDynamicTarget(name) {
       const family = name.toLowerCase();
@@ -922,7 +924,7 @@
     }
     disposers.push(() => {
       addCompetingFamilies = null;
-      recheckUnreadableFaces = null;
+      recheckLoadedFaces = null;
       try { document.removeEventListener('load', onStyleLoad, true); } catch (e) {}
       try { styleObserver?.disconnect(); } catch (e) {}
       try { document.removeEventListener('DOMContentLoaded', runInitialScan); } catch (e) {}
@@ -1002,6 +1004,17 @@
       }
     }
 
+    // サイトのスクリプトが document.fonts へ足した競合 face を、読めるシートの @font-face と同じく外す。
+    // CSS 由来の face は delete() の対象にならない。選択肢の書体名は、同居する他 variant の先読み face なので残す。
+    function removeScriptFaces() {
+      if (disposed || !document.fonts) return;
+      for (const face of [...document.fonts]) {
+        const family = String(face.family).replace(/['"]/g, '').trim().toLowerCase();
+        if (!targetFamilies.has(family) || registryNames.has(family)) continue;
+        try { document.fonts.delete(face); } catch (e) {}
+      }
+    }
+
     function processStyleNode(node) {
       if (node.dataset && node.dataset[RFS_ATTR]) return false;
       if (node.sheet) neutralizeCompetingFontFaces(node.sheet);
@@ -1037,6 +1050,7 @@
         }
       }
       scanAdoptedStyleSheets();
+      removeScriptFaces();
     }
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', runInitialScan, { once: true });
@@ -1062,7 +1076,8 @@
     window.addEventListener('pageshow', onStylePageshow);
 
     // 画面幅の変化などで有効になった face は DOM の変化を伴わず、読み込みの完了で分かる。
-    recheckUnreadableFaces = () => {
+    recheckLoadedFaces = () => {
+      removeScriptFaces();
       if (unreadableSheetSeen) scheduleExtensionStyleReorder();
     };
 

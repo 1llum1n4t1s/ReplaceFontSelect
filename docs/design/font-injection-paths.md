@@ -16,15 +16,18 @@ CSSを適用できる文書のtop frameでは、本文と等幅のRegular・Bold
 
 読み取り不能なシートは規則を削除できないため、初回走査だけでなくstyle/linkの追加・load完了・BFCache復帰時とstyle/linkの`media`属性の変更時（`media="print"`から`all`への切り替え）、読めないシートがあるページでのフォント読み込み完了時（画面幅で有効になるfaceなど）にも確認する。競合するfaceの有無を見ず、preset / fallback / 動的familyのstyleをサイトの最後のstyle/linkより後ろへ移して後勝ちを利用する（同じ詳細度のサイトの`!important`にも勝つため）。
 
+サイトのスクリプトが`document.fonts`へ足した競合faceは、初回走査・フォントの読み込み完了時・動的familyの検出時・BFCache復帰時に`document.fonts.delete()`で外す（CSS由来のfaceは`delete()`の対象にならない）。選択肢の書体名は、同居する他variantの先読みfaceを消さないよう残す。
+
 置換先と同名のfamily（Google Fontsの標準形など）は競合font-faceの対象にしない。サイトCSSがhead内ならhead末尾、body内ならサイトの部品へ混入しないようdocumentElement直下へ置く。移動要求はmicrotaskで集約し、拡張自身のstyle移動を監視対象から除外することで再帰的な移動を防ぐ。通常の本文DOM更新だけでは再移動しない。
 
 後勝ちだけでは、単一weightのサイトfaceに、範囲指定（`100 599` / `600 900`）の拡張faceが負ける。このため読み取れないシートがあるページに限り、並べ替えのmicrotaskで`document.fonts`を走査し、対象family（置換先と同名のものを除き、動的familyを含む）のfaceと同じdescriptor（weight・style・stretch）の`@font-face`を動的styleへ足す。`src`と軸指定は拡張自身のfaceから流用する。同じdescriptorは1回だけ足し、拡張や他variantのstyleの`cssRules`は読まない。追記は別のstyle要素にし、読み込み済みのfaceを作り直さない。上書きに失敗しても並べ替えは行う。読み取れないシートが無いページには走査を足さない。
 
 ### 残る制限
 
-- 対象は`font-style: normal`で、weight範囲が600をまたがないfaceだけ。600をまたぐ範囲とitalicは置換できないことがある。
-- サイトが`document.fonts.add()`で足した、同じdescriptorのfaceはCSSの`@font-face`より優先され、置換できない。
-- 本文500では、読み取れないシートの追加時に文字幅が一瞬変わることがある。
+- 対象は`font-style: normal`で、weight範囲が600をまたがないfaceだけ。600をまたぐ範囲とitalicは置換できないことがある（同じ範囲で上書きすると、太字や斜体が失われるため）。
+- サイトのスクリプトが、読み込み済みのfaceを拡張の起動後に`document.fonts.add()`で足し、かつサイトのCSSが`!important`でその書体を指定した場合は、weightの組み合わせ（`100 599`・`600 900`・`700`など）によって、次に別のフォントの読み込みが完了するまで置換できない（読み込み済みのfaceの追加は通知されないため）。
+- サイトのスクリプトが選択肢の書体名（`Noto Sans JP`など）のfaceを足し、`!important`で指定した場合は置換できない。`FontFace`から`src`を読めず、同居する他variantの先読みfaceと区別できないため。
+- 本文500では、読み取れないシートの追加時に文字幅が一瞬変わることがある（styleを動かす条件を絞る方式は、他variantとの同居時などに置換が効かなくなったため採用しない）。同梱のMediumを`local()`より優先する方式も、Noto Sans JPで文字幅の変化が増えるため採用しない。
 - 動的familyのfaceを足した直後は、フォントの読み込みが済むまで一時的に別のfaceで描画されることがある。
 
 ## YouTubeの例外経路

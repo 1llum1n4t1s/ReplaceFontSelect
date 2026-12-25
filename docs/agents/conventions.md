@@ -10,4 +10,4 @@
 - 同期処理を最小限にし、DOM が空の状態での無意味な `querySelector` を避ける。
 - `MutationObserver` のコールバックは `_replaceFontApplied` フラグで早期 return する。
 - debug 用 `chrome.runtime.sendMessage` を本番に残さない。
-- `scanDynamicFontFamilies` は `document.fonts.size` キャッシュ + `'__' startsWith` 早期 reject + `requestIdleCallback` debounce。`loadingdone` では `event.fontfaces` だけを同期確認し、未注入の動的 family があるか `event.fontfaces` が使えなければ件数キャッシュを無効化して次の走査を強制する。`document.fonts` 全体の反復はイベントごとには行わない。
+- `scanDynamicFontFamilies` は `document.fonts.size` キャッシュ + `'__' startsWith` 早期 reject + `requestIdleCallback` debounce。`loadingdone` では `event.fontfaces` だけを同期確認し、未注入の動的 family があるか `event.fontfaces` が使えなければ件数キャッシュを無効化して次の走査を強制する。`document.fonts` 全体の反復はイベントごとには行わない。例外は競合faceを外す`removeScriptFaces()`で、読み込み済みで足されたfaceが`event.fontfaces`に載らないため、`loadingdone`ごとに全体を確認する（3334件で約1ms）。
