@@ -95,6 +95,15 @@
   "exclusionsCurrentSiteUnavailable": {
     "message": "이 페이지는 추가할 수 없습니다"
   },
+  "exclusionsLimitReached": {
+    "message": "최대 $LIMIT$개에 도달하여 추가할 수 없습니다",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "500"
+      }
+    }
+  },
   "exclusionsSaving": {
     "message": "저장 중…"
   },

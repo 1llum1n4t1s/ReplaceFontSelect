@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test, before, after } = require('node:test');
 const { stagePackage } = require('./package-source.js');
+const { buildPopupFontsCss } = require('./build-variant.js');
 
 const NAME = 'fixture';
 const LOCKED = { bodyFont: 'noto-sans-jp', monoFont: 'udev-gothic-jpdoc', bodyFontWeight: '400' };
@@ -123,6 +124,24 @@ test('固定版でも CSS が相対 url() で参照する WOFF2 は残し、プ�
   stagePackage(NAME, { lockedFonts: LOCKED }, 'chrome', stage, source);
   assert.deepEqual(listing(stage).filter(file => file.endsWith('.woff2')),
     [...NEEDED_WOFF2, 'src/fonts/popup-ui.woff2'].sort());
+});
+
+test('notosans の popup が使わない default テーマ用 WOFF2 は同梱せず、default は残す', () => {
+  const themeFonts = ['ZenKakuGothicNew-Bold', 'IBMPlexSansJP-Regular', 'IBMPlexSansJP-Medium']
+    .map(name => `src/fonts/${name}.woff2`);
+  for (const [name, variant, expected] of [
+    ['notosans', { lockedFonts: LOCKED }, []],
+    ['default', {}, themeFonts]
+  ]) {
+    const source = makeSource([PRESET, ...NEEDED_WOFF2, ...themeFonts]);
+    // リポジトリの popup の CSS と生成器をそのまま使う
+    write(source, 'src/popup/style.css', fs.readFileSync(path.join(__dirname, '../src/popup/style.css'), 'utf8'));
+    write(source, 'src/popup/theme-fonts.css', buildPopupFontsCss(name));
+    const stage = path.join(tmp, `out-theme-${name}`);
+    stagePackage(NAME, variant, 'chrome', stage, source);
+    const files = listing(stage);
+    assert.deepEqual(themeFonts.filter(file => files.includes(file)), expected, name);
+  }
 });
 
 test('固定が一部のキーだけなら全 preset・WOFF2 を保持する', () => {

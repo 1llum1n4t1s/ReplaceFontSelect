@@ -11,21 +11,7 @@
 /* ネイティブの部品（スクロールバー・選択肢の一覧）も配色に合わせる */
 :root { color-scheme: light dark; }
 
-@font-face {
-  font-family: 'ZenKakuGothic';
-  src: url('../fonts/ZenKakuGothicNew-Bold.woff2') format('woff2');
-  font-weight: 700; font-display: swap;
-}
-@font-face {
-  font-family: 'IBMPlexSansJP';
-  src: url('../fonts/IBMPlexSansJP-Regular.woff2') format('woff2');
-  font-weight: 400; font-display: swap;
-}
-@font-face {
-  font-family: 'IBMPlexSansJP';
-  src: url('../fonts/IBMPlexSansJP-Medium.woff2') format('woff2');
-  font-weight: 500; font-display: swap;
-}
+/* default テーマ用の @font-face は theme-fonts.css（build-variant.js が生成） */
 @font-face {
   font-family: 'UDEVGothicJPDOC';
   src: url('../fonts/UDEVGothicJPDOC-Regular.woff2') format('woff2');
@@ -173,6 +159,11 @@ body {
   font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
+}
+/* タッチ端末の狭い画面（Firefox Android）は画面幅に合わせる。
+   Windows タブレットの Chrome も該当し、popup は内容幅へ縮むので下限を置く */
+@media (hover: none) and (pointer: coarse) {
+  body { width: auto; min-width: 320px; max-width: 360px; }
 }
 body[data-variant="default"] { font-feature-settings: 'palt' 1; }
 body::before {
@@ -711,6 +702,29 @@ body[data-variant="notosans"] .footer__mark { border-radius: 0; }
 .toggle-switch input:focus-visible + .toggle-slider {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ============================================================
+   Forced colors — 背景色と影で表す状態をシステム色で補う
+   body[data-variant] は notosans の指定より後で勝つための詳細度合わせ
+   ============================================================ */
+@media (forced-colors: active) {
+  body[data-variant] .toggle-slider {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 2px CanvasText;
+  }
+  body[data-variant] .toggle-slider::before { background: CanvasText; box-shadow: none; }
+  body[data-variant] .toggle-switch input:checked + .toggle-slider { background: Highlight; box-shadow: none; }
+  body[data-variant] .toggle-switch input:checked + .toggle-slider::before { background: HighlightText; }
+  body[data-variant] .toggle-switch input:focus-visible + .toggle-slider { outline-color: CanvasText; }
+  body[data-variant] .tab.is-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  body[data-variant] .tab.is-active:focus-visible { outline-color: CanvasText; }
+  body[data-variant] .tab-ink { forced-color-adjust: none; background: Highlight; }
 }
 
 /* ── お問い合わせ / 評価 ──────────────────────────────────────────

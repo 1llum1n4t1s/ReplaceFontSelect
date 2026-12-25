@@ -146,21 +146,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 読み込めないまま操作すると保存済みの設定を既定値で上書きするので、変更させない
   if (loadError) {
     for (const control of [enabledToggle, bodyFontSelect, bodyWeightSelect, monoFontSelect]) control.disabled = true;
-    notice.showError(Localizer.t('popupLoadFailed', [loadError.message], `⚠️ Failed to load settings: ${loadError.message}`));
+    notice.showError(Localizer.t('popupLoadFailed', [loadError.message], `⚠️ Failed to load settings: ${loadError.message}`), 'load');
   }
 
   // いまのページに適用されている状態。null は分からない（content script が応えないページなど）。
   let pageState = null;
+  // 除外リストを読み込めないと、適用状態と比べる除外の有無が分からない
+  let rulesUnknown = false;
   const savedSignature = () => pageFontSignature(storedSettings, siteState !== null);
+  // この popup で反映待ちになる変更をしたか。失敗の表示中の変更も、次の案内に反映する
+  let changedHere = false;
   // 適用状態が分かれば保存済みの設定との差で案内を決める。分からなければ、この popup での変更を案内する。
   function syncNotice(changed) {
     // 読み込み失敗の表示を案内で上書きしない
     if (loadError) return;
+    changedHere ||= changed;
     if (siteState?.builtIn) {
       // 組込みの除外サイトは、再読み込みしても置換されない
       notice.hidePending();
-    } else if (pageState === null) {
-      if (changed) notice.showPending();
+    } else if (pageState === null || rulesUnknown) {
+      if (changedHere) notice.showPending();
     } else if (pageState !== savedSignature()) {
       notice.showPending();
     } else {
@@ -168,8 +173,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  let _lastSaved = null;
+  // 保存要求の連番。案内と失敗表示には、最新の要求の結果だけを反映する
+  let saveSequence = 0;
 
+  // popup を閉じても最後の要求が失われないよう、前の保存の完了を待たずに set を呼ぶ
   async function saveSettings() {
     const raw = {
       enabled: enabledToggle.checked,
@@ -180,19 +187,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const settings = mergeFontSettings(raw);
     applySettingsToUI(settings);
 
-    // 保存スキーマの正本 (FONT_REGISTRY.defaults) のキーで比較し、設定項目の追加時に比較漏れを起こさない。
-    if (_lastSaved && Object.keys(FONT_REGISTRY.defaults).every(key => _lastSaved[key] === settings[key])) {
-      return;
-    }
-
+    const sequence = ++saveSequence;
     try {
       await chrome.storage.local.set({ [storageKey]: settings });
-      _lastSaved = settings;
       storedSettings = settings;
-      notice.hide();
+      if (sequence !== saveSequence) return;
+      notice.clearErrors();
       syncNotice(true);
     } catch (e) {
-      notice.showError(Localizer.t('popupSaveFailed', [e.message], `⚠️ Failed to save: ${e.message}`));
+      if (sequence !== saveSequence) return;
+      notice.showError(Localizer.t('popupSaveFailed', [e.message], `⚠️ Failed to save: ${e.message}`), 'settings');
     }
   }
 
@@ -228,10 +232,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   let initialized = false;
   const exclusions = await setupSiteExclusions(FONT_REGISTRY.siteExclusionsKey, (rules) => {
     const wasExcluded = siteState !== null;
-    siteState = findSiteState(rules);
+    // null は読み込み失敗。組込みの除外だけを判定する
+    rulesUnknown = rules === null;
+    siteState = findSiteState(rules || []);
     renderStatus();
+    if (!initialized) return;
+    // 除外リストを保存できたので、除外の失敗表示は消す（設定の保存失敗は残す）
+    notice.clearError('exclusions');
     // 開いた後に除外の有無が変わったら、再読み込みで反映する
-    if (initialized) syncNotice(wasExcluded !== (siteState !== null));
+    syncNotice(wasExcluded !== (siteState !== null));
   });
   initialized = true;
   // 応答の遅いページで画面の準備を止めないよう、待たずに問い合わせる
@@ -246,12 +255,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       syncNotice(false);
     })();
   }
-  if (!exclusions) return;
-  notice.setBeforeReload(exclusions.flush);
   // 再読み込み後のページは、保存済みの設定が適用される
   notice.setAfterReload(() => {
+    changedHere = false;
     if (pageState !== null) pageState = savedSignature();
   });
+  if (!exclusions) return;
+  notice.setBeforeReload(exclusions.flush);
 
   siteAction.addEventListener('click', async () => {
     if (!siteState) return;
@@ -262,7 +272,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     siteAction.disabled = true;
     const error = await exclusions.remove(siteState.matching);
     siteAction.disabled = false;
-    if (error) notice.showError(error);
+    if (error) notice.showError(error, 'exclusions');
     else notice.focus();
   });
 });
@@ -277,6 +287,8 @@ function createReloadNotice(fallbackFocus) {
   let beforeReload = async () => null;
   let afterReload = () => {};
   let pending = false;
+  // 消えていない失敗（発生元 → 文言）。ある間は、案内で上書きも消去もしない
+  const errors = new Map();
 
   function show(message, canReload) {
     pending = false;
@@ -284,11 +296,24 @@ function createReloadNotice(fallbackFocus) {
     button.hidden = !canReload || tabId === null;
     box.classList.add('visible');
   }
+  function showError(message, source) {
+    errors.delete(source);
+    errors.set(source, message);
+    show(message, false);
+  }
+  // 残った失敗があればそれを、無ければ表示を空にする
+  function clearError(source) {
+    if (!errors.delete(source)) return;
+    if (errors.size) show([...errors.values()].at(-1), false);
+    else hide();
+  }
   function showPending() {
+    if (errors.size) return;
     show(Localizer.t('popupSaveNotice', undefined, 'Reload the page to apply the changes.'), true);
     pending = true;
   }
   function hide() {
+    if (errors.size) return;
     const focused = document.activeElement === button;
     pending = false;
     text.textContent = '';
@@ -303,7 +328,7 @@ function createReloadNotice(fallbackFocus) {
     try {
       const error = await beforeReload();
       if (error) {
-        show(error, false);
+        showError(error, 'exclusions');
         // ボタンが消えるので、キーボードのフォーカスを戻す
         fallbackFocus().focus();
         return;
@@ -321,9 +346,10 @@ function createReloadNotice(fallbackFocus) {
 
   return {
     showPending,
-    hide,
     hidePending: () => { if (pending) hide(); },
-    showError: (message) => show(message, false),
+    showError,
+    clearError,
+    clearErrors: () => { for (const source of [...errors.keys()]) clearError(source); },
     setTab: (id) => {
       tabId = id;
       if (pending) showPending();
@@ -389,6 +415,7 @@ function setupTabs() {
 // 入力は 450ms の debounce と blur で自動保存する。保存は「前回保存値との差分」を
 // 最新の保存値へ適用し、他経路で同時に書かれた規則を巻き戻さない。
 // onRules は保存済みの規則が確定するたびに呼ぶ。戻り値は他のペインから使う操作。
+// 初回の読み込みに失敗した場合は onRules(null) を呼び、操作を返さない。
 async function setupSiteExclusions(storageKey, onRules) {
   const input = document.getElementById('site-exclusions');
   const addButton = document.getElementById('exclusions-add-current');
@@ -396,11 +423,25 @@ async function setupSiteExclusions(storageKey, onRules) {
   if (!input || !addButton || !saveState || typeof SiteExclusions === 'undefined') return;
   const t = (key, fallback) => Localizer.t(key, undefined, fallback);
 
-  // baseline は入力欄に見えている規則、stored は最後に読み書きした保存値
+  // 状態の持ち方:
+  //   baseline … 入力欄のうち保存へ反映済みの規則。入力欄との差が未保存（saveTimer は確定待ち）
+  //   stored … 分かっている最新の保存値（読み込み・読み直し・書き込み・他経路の変更）
+  //   writing … set 中の { submitted, next }
+  //   overLimit … 上限で入らなかった規則がある。次の入力まで成功表示を出さない
+  //   pendingSave … 直前の保存の成否
+  // 件数の上限は保存値（mergeRules の結果）だけに適用し、差分は全規則で取る。
+  // 不変条件: 保存1回で落ちた規則は、その保存が扱った入力に対してだけ有効。落ちた規則は反映済みに数えない。
   let baseline = [];
   let stored = [];
+  let writing = null;
+  let overLimit = false;
   let saveTimer = null;
   let pendingSave = Promise.resolve(true);
+
+  // 上限で切らずに、行ごとに正規化する
+  function parseRules(text) {
+    return [...new Set(text.split('\n').flatMap(line => SiteExclusions.normalize(line)))];
+  }
 
   async function readStored() {
     const result = await chrome.storage.local.get(storageKey);
@@ -409,54 +450,93 @@ async function setupSiteExclusions(storageKey, onRules) {
 
   try {
     baseline = await readStored();
-  } catch (_) {
-    baseline = [];
+  } catch (e) {
+    // 空のリストとして扱うと保存済みの規則を上書きするので、操作させず何も書かない
+    input.disabled = true;
+    addButton.disabled = true;
+    saveState.textContent = Localizer.t('popupLoadFailed', [e && e.message], `⚠️ Failed to load settings: ${e && e.message}`);
+    onRules(null);
+    return;
   }
   stored = baseline;
   input.value = baseline.join('\n');
   onRules(baseline);
 
-  // 利用者が足した分と消した分だけを保存値へ反映する。入力欄に無い外部からの追加は残す
-  function mergeRules(latest, submitted) {
-    const before = new Set(baseline);
+  chrome.storage.onChanged?.addListener((changes, area) => {
+    // 入力欄は書き換えない
+    if (area === 'local' && changes[storageKey]) stored = SiteExclusions.normalize(changes[storageKey].newValue);
+  });
+
+  // 利用者が足した分と消した分だけを保存値へ反映する。入力欄に無い外部からの追加は残す。
+  // 解除する規則（removed）は、入力し直されていなければ入力欄に無くても除く。
+  // 上限を超えた場合は、後ろに並ぶ新規の規則が落ちる
+  function mergeRules(latest, submitted, reflected = baseline, removed = []) {
+    const before = new Set(reflected);
     const after = new Set(submitted);
     return SiteExclusions.normalize([
-      ...latest.filter(rule => !before.has(rule) || after.has(rule)),
+      ...latest.filter(rule => after.has(rule) || (!before.has(rule) && !removed.includes(rule))),
       ...submitted.filter(rule => !before.has(rule))
     ]);
   }
 
-  async function doSave() {
+  // 入力欄の規則が、入力欄に反映済みの規則（baseline）と違うか
+  function isDirty() {
+    return parseRules(input.value).join('\n') !== baseline.join('\n');
+  }
+
+  // 成功の表示。入らなかった規則がある間は、上限の表示を残す
+  function showSuccess(message) {
+    saveState.textContent = overLimit ? limitMessage() : message;
+  }
+
+  function limitMessage() {
+    return Localizer.t('exclusionsLimitReached', [String(SITE_EXCLUSIONS_MAX_ENTRIES)],
+      `Not added: the limit of ${SITE_EXCLUSIONS_MAX_ENTRIES} rules has been reached`);
+  }
+
+  async function doSave(removed) {
     const submittedText = input.value;
-    const submitted = SiteExclusions.normalize(submittedText);
+    const submitted = parseRules(submittedText);
     try {
-      const next = mergeRules(await readStored(), submitted);
+      stored = await readStored();
+      const next = mergeRules(stored, submitted, baseline, removed);
+      // 上限で保存値に入らなかった規則は、反映済みに数えない
+      const dropped = submitted.filter(rule => !baseline.includes(rule) && !next.includes(rule));
+      const reflected = submitted.filter(rule => !dropped.includes(rule));
+      writing = { submitted: reflected, next };
       await chrome.storage.local.set({ [storageKey]: next });
       stored = next;
       onRules(next);
+      // 保存中に入力が変わっていれば、この保存の結果は表示に使わない（後続の保存が出す）
+      const latestInput = input.value === submittedText;
+      // 未反映の規則を扱った保存だけが上限の表示を決め直す
+      if (latestInput && submitted.some(rule => !baseline.includes(rule))) overLimit = dropped.length > 0;
       // blur 後だけ正規化済みの表示へ揃える。入力中はカーソル位置を動かさない。
-      const show = document.activeElement !== input && input.value === submittedText;
+      const show = latestInput && document.activeElement !== input;
       if (show) input.value = next.join('\n');
-      baseline = show ? next : submitted;
-      saveState.textContent = t('exclusionsSaved', 'Saved');
+      baseline = show ? next : reflected;
+      if (latestInput) showSuccess(t('exclusionsSaved', 'Saved'));
       return true;
     } catch (e) {
       saveState.textContent = Localizer.t('popupSaveFailed', [e && e.message], `⚠️ Failed to save: ${e && e.message}`);
       return false;
+    } finally {
+      writing = null;
     }
   }
 
-  function save() {
+  function save(removed = []) {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     // 保存を直列化し、前の保存の完了後に最新の入力で保存する
     pendingSave = (async (previous) => {
       await previous;
-      return doSave();
+      return doSave(removed);
     })(pendingSave);
     return pendingSave;
   }
 
   input.addEventListener('input', () => {
+    overLimit = false;
     saveState.textContent = t('exclusionsSaving', 'Saving…');
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 450);
@@ -465,34 +545,39 @@ async function setupSiteExclusions(storageKey, onRules) {
   // 非同期の読み直しは完了しないため、入力値をその場で書く。
   window.addEventListener('pagehide', () => {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-    const current = SiteExclusions.normalize(input.value);
-    if (current.join('\n') === baseline.join('\n')) return;
-    try { chrome.storage.local.set({ [storageKey]: mergeRules(stored, current) }); } catch (_) {}
+    const current = parseRules(input.value);
+    // set 中はその内容が反映される前提で、差分だけを後から書く
+    const reflected = writing ? writing.submitted : baseline;
+    const latest = writing ? writing.next : stored;
+    if (current.join('\n') === reflected.join('\n')) return;
+    try { chrome.storage.local.set({ [storageKey]: mergeRules(latest, current, reflected) }); } catch (_) {}
   });
   input.addEventListener('blur', () => {
     // 未変更のまま focus を外しただけなら保存しない
-    if (saveTimer || SiteExclusions.normalize(input.value).join('\n') !== baseline.join('\n')) save();
+    if (saveTimer || isDirty()) save();
   });
 
   // 未保存の入力があれば確定する。失敗したらエラー文を返す。
   async function flush() {
-    const dirty = saveTimer || SiteExclusions.normalize(input.value).join('\n') !== baseline.join('\n');
-    const ok = await (dirty ? save() : pendingSave);
-    return ok ? null : saveState.textContent;
+    // 直前の保存が失敗していれば、差が無くても保存し直す
+    if (!saveTimer && !isDirty() && await pendingSave) return null;
+    return await save() ? null : saveState.textContent;
   }
 
   // textarea の内容から規則を外して保存する。編集中の入力も一緒に確定する。
   async function remove(rules) {
     const drop = new Set(rules);
-    input.value = SiteExclusions.normalize(input.value).filter(rule => !drop.has(rule)).join('\n');
-    return await save() ? null : saveState.textContent;
+    input.value = parseRules(input.value).filter(rule => !drop.has(rule)).join('\n');
+    // 解除も利用者による編集なので、上限の表示を持ち越さない
+    overLimit = false;
+    return await save(rules) ? null : saveState.textContent;
   }
 
   addButton.addEventListener('click', async () => {
     addButton.disabled = true;
     try {
       // textarea の debounce 保存が残っていれば先に確定し、その結果へ追記する。
-      await save();
+      if (!await save()) return;
       let tab;
       try {
         [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -504,12 +589,23 @@ async function setupSiteExclusions(storageKey, onRules) {
         saveState.textContent = t('exclusionsCurrentSiteUnavailable', 'This page cannot be added');
         return;
       }
-      const current = SiteExclusions.normalize(input.value);
-      if (!current.includes(site)) {
-        input.value = SiteExclusions.normalize([...current, site]).join('\n');
+      const current = parseRules(input.value);
+      // 上限に達している場合は、入力欄を変えない
+      if (!current.includes(site) && current.length < SITE_EXCLUSIONS_MAX_ENTRIES) {
+        input.value = [...current, site].join('\n');
         if (!await save()) return;
       }
-      saveState.textContent = t('exclusionsCurrentSiteAdded', 'Current site added');
+      if (stored.includes(site)) {
+        showSuccess(t('exclusionsCurrentSiteAdded', 'Current site added'));
+        return;
+      }
+      // 満杯でなければ、他経路の削除や処理中の編集が原因。表示と入力欄は保存の結果に任せる
+      if (stored.length < SITE_EXCLUSIONS_MAX_ENTRIES &&
+          (current.includes(site) || current.length < SITE_EXCLUSIONS_MAX_ENTRIES)) return;
+      // 保存値に無い site を入力欄に残さない（他経路の追加で上限に達した場合）
+      input.value = parseRules(input.value).filter(rule => rule !== site).join('\n');
+      baseline = baseline.filter(rule => rule !== site);
+      saveState.textContent = limitMessage();
     } finally {
       addButton.disabled = false;
     }

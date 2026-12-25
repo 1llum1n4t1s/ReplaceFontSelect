@@ -95,6 +95,15 @@
   "exclusionsCurrentSiteUnavailable": {
     "message": "無法加入此頁面"
   },
+  "exclusionsLimitReached": {
+    "message": "未加入：已達到 $LIMIT$ 條規則的上限",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "500"
+      }
+    }
+  },
   "exclusionsSaving": {
     "message": "儲存中…"
   },

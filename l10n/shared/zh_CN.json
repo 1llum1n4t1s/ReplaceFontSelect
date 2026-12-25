@@ -95,6 +95,15 @@
   "exclusionsCurrentSiteUnavailable": {
     "message": "无法添加此页面"
   },
+  "exclusionsLimitReached": {
+    "message": "未添加：已达到 $LIMIT$ 条规则的上限",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "500"
+      }
+    }
+  },
   "exclusionsSaving": {
     "message": "正在保存…"
   },

@@ -95,6 +95,15 @@
   "exclusionsCurrentSiteUnavailable": {
     "message": "このページは追加できません"
   },
+  "exclusionsLimitReached": {
+    "message": "上限の$LIMIT$件に達しているため追加できません",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "500"
+      }
+    }
+  },
   "exclusionsSaving": {
     "message": "保存中…"
   },

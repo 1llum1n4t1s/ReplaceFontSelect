@@ -95,6 +95,15 @@
   "exclusionsCurrentSiteUnavailable": {
     "message": "Cette page ne peut pas être ajoutée"
   },
+  "exclusionsLimitReached": {
+    "message": "Non ajouté : la limite de $LIMIT$ règles est atteinte",
+    "placeholders": {
+      "limit": {
+        "content": "$1",
+        "example": "500"
+      }
+    }
+  },
   "exclusionsSaving": {
     "message": "Enregistrement…"
   },
