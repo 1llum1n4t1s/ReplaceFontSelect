@@ -172,7 +172,8 @@ async function _doEnsureRegistration(preserveOnFailure) {
   const { settings, siteMatches } = inputs;
 
   if (!settings.enabled) {
-    try { await chrome.scripting.unregisterContentScripts({ ids: MANAGED_SCRIPT_IDS }); } catch {}
+    // 引数なしで全件を外す。ids 指定は1件でも未登録だと全体が失敗する（動的登録はこの2件だけ）。
+    try { await chrome.scripting.unregisterContentScripts(); } catch {}
     try { await chrome.storage.local.set({ [presetKey]: false }); } catch {}
     return;
   }

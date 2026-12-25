@@ -19,6 +19,7 @@ function load(opts = {}) {
   const timers = [];
   const listeners = { startup: null, installed: null };
   const errors = [];
+  const unregistered = [];
   const chrome = {
     runtime: {
       onInstalled: { addListener: (fn) => { listeners.installed = fn; } },
@@ -37,7 +38,8 @@ function load(opts = {}) {
       onChanged: { addListener: () => {} }
     },
     scripting: {
-      unregisterContentScripts: async () => {},
+      // ids 指定は1件でも未登録だと Chrome では全体が失敗するため、引数を記録して確かめる。
+      unregisterContentScripts: async (...args) => { unregistered.push(args); },
       getRegisteredContentScripts: async () => [],
       updateContentScripts: async () => {},
       registerContentScripts: async () => {},
@@ -58,7 +60,7 @@ function load(opts = {}) {
   vm.runInContext(`const VARIANT = ${JSON.stringify({ excludeMatches: excludes, lockedFonts: null })};`, ctx);
   vm.runInContext(read('src/content/font-config.js'), ctx);
   vm.runInContext(read('src/background/background.js'), ctx);
-  return { ctx, calls, timers, listeners, errors };
+  return { ctx, calls, timers, listeners, errors, unregistered };
 }
 
 const probe = (frameId, href, ready, documentId) => ({ frameId, documentId, result: { href, ready } });
@@ -102,7 +104,7 @@ test('match pattern: スキーム・*. ホスト・パスのワイルドカー�
   assert.equal(m('https://x.com/*', 'not a url'), false);
 });
 
-for (const variant of ['default', 'notosans']) {
+for (const variant of fs.readdirSync(path.join(root, 'variants')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5))) {
   test(`${variant} の excludeMatches の全件が、一致する URL に一致し、一致しない URL には一致しない`, () => {
     const { ctx } = load();
     const patterns = readJson(`variants/${variant}.json`).excludeMatches;
@@ -242,6 +244,12 @@ test('解決しないプローブのタブがあっても、同じ回の他タ�
   await t.ctx.supplementStartupTabs();
   assert.equal(t.calls.filter((d) => isProbe(d) && d.target.tabId === 1).length, 2);
   assert.equal(injections(t).filter((d) => d.target.tabId === 1).length, 2);
+});
+
+test('無効化では、動的登録を ids 指定なしですべて解除する', async () => {
+  const t = load({ stored: { fontSettings: { enabled: false } } });
+  await t.listeners.installed();
+  assert.deepEqual(plain(t.unregistered), [[]]);
 });
 
 test('onStartup は登録失敗でも3回の補填を予約し、onInstalled は予約しない', async () => {

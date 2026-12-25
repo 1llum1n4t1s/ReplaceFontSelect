@@ -36,23 +36,24 @@
     : null;
 
   function findExtensionStyle() {
-    // 空の style が先にあっても、別 variant の準備済み CSS を利用する。
-    return document.querySelector(FILLED_EXTENSION_STYLE_SELECTOR) || document.querySelector(EXTENSION_STYLE_SELECTOR);
+    // 空の style があっても、別 variant の準備済み CSS を利用する。
+    // 文書では後ろの style が勝つので、closed root にも空でない最後の style を使う。
+    const filled = document.querySelectorAll(FILLED_EXTENSION_STYLE_SELECTOR);
+    return filled[filled.length - 1] || document.querySelector(EXTENSION_STYLE_SELECTOR);
   }
 
+  // 共有シートは1つを保ち続ける。中身を差し替えれば、採用済みの全 closed root に反映される。
   function getClosedRootSharedSheet(cssText) {
     if (closedRootSharedSheet && closedRootSharedCSSText === cssText) {
       return closedRootSharedSheet;
     }
     try {
-      const sheet = new CSSStyleSheet();
+      const sheet = closedRootSharedSheet || new CSSStyleSheet();
       sheet.replaceSync(cssText);
       closedRootSharedSheet = sheet;
       closedRootSharedCSSText = cssText;
       return sheet;
     } catch (_) {
-      closedRootSharedSheet = null;
-      closedRootSharedCSSText = null;
       return null;
     }
   }
@@ -153,6 +154,11 @@
 
     const cssText = extensionStyle.textContent;
     const sheet = getClosedRootSharedSheet(cssText);
+    // 除外などで空にした <style> にも、現れた CSS を入れ直す。
+    for (const ref of closedRootFallbackStyles) {
+      const style = ref.deref();
+      if (style && !style.textContent) style.textContent = cssText;
+    }
     if (sheet) {
       try {
         root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
@@ -182,9 +188,10 @@
     clearPendingClosedRoots();
   });
 
-  // 置換除外リストに一致したページでは、ISOLATED world（preload-fonts.js）が自身の preset を外した後、
-  // 拡張のベース URL を detail に付けてこのイベントを送る。match pattern へ変換できない規則では
-  // preset が一時的に注入されるため、その間に closed ShadowRoot へ採用した同じ拡張の CSS もここで撤去する。
+  // ISOLATED world（preload-fonts.js）は自身の preset を外した後、拡張のベース URL を detail に付けて
+  // このイベントを送る（置換除外・無効化・設定変更前の古い preset の入れ替え）。その preset を closed
+  // ShadowRoot へ採用していた場合は、残っている拡張 CSS（入れ替え後の fallback か他方の variant）へ
+  // 差し替え、無ければ空にする。参照は保ち、後から CSS が現れたら同じ場所へ入れ直す。
   // このフックは default / notosans で共有されるため、他方の CSS が残っていればそれを使い続ける。
   // ページ側が送っても、そのページ自身の置換が止まるだけで拡張の他の動作には影響しない。
   const closedRootFallbackStyles = new Set();
@@ -194,23 +201,13 @@
   window.addEventListener('__rfs_7d42f8c1_site_excluded__', (event) => {
     const base = typeof event.detail === 'string' ? event.detail : '';
     if (!base) return;
-    // 共有シートは全 closed root で同一オブジェクトのため、中身を空にすれば一括で外れる。
-    if (closedRootSharedCSSText && closedRootSharedCSSText.includes(base)) {
-      try { closedRootSharedSheet?.replaceSync(''); } catch (_) {}
-      closedRootSharedSheet = null;
-      closedRootSharedCSSText = null;
-    }
+    const replacement = findExtensionStyle()?.textContent || '';
+    // 同居中は他方の CSS を採用していることもあるため、base の一致に関係なく残っている CSS へ合わせる。
+    if (closedRootSharedSheet) getClosedRootSharedSheet(replacement);
     for (const ref of closedRootFallbackStyles) {
       const style = ref.deref();
       if (!style) { closedRootFallbackStyles.delete(ref); continue; }
-      if (!(style.textContent || '').includes(base)) continue;
-      try { style.remove(); } catch (_) {}
-      closedRootFallbackStyles.delete(ref);
-    }
-    if (!findExtensionStyle()) {
-      closedRootDisposed = true;
-      stopClosedRootStyleObserver();
-      clearPendingClosedRoots();
+      try { style.textContent = replacement; } catch (_) {}
     }
   });
 
@@ -243,6 +240,13 @@
         queueMicrotask(() => {
           if (closedRootDisposed) return;
           try {
+            // closed root の中の open host は ISOLATED world から辿れないため、ここで注入する。
+            for (let node = host.getRootNode(); node instanceof ShadowRoot; node = node.host.getRootNode()) {
+              if (node.mode === 'closed') {
+                injectClosedRootCSS(shadowRoot);
+                return;
+              }
+            }
             // ISOLATED 側は attributeFilter 付き MutationObserver でこの属性を直接検知する
             host.setAttribute('data-rfs-shadow', '');
             // 複数 variant の observer が同じ通知を読めるよう、次の microtask で消す。

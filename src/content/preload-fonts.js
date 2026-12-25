@@ -12,7 +12,6 @@
   const RFS_DYNAMIC = 'dynamic';
 
   // タイムアウト定数
-  const SETTINGS_LOAD_TIMEOUT_MS = 3000;
   const CSS_FETCH_TIMEOUT_MS = 5000;
 
   // Shadow DOM 初期スキャンのチャンクサイズ
@@ -22,7 +21,7 @@
   // 例: __Inter_abc123, __Inter_Fallback_abc123
   const DYNAMIC_FONT_PATTERN = /^__[A-Za-z][A-Za-z0-9_]*_[a-f0-9]{4,}$/;
   // mono 系と判定するキーワード
-  const MONO_KEYWORD_PATTERN = /mono|code|menlo|consolas|courier/i;
+  const MONO_KEYWORD_PATTERN = /mono|code|menlo|consolas|courier|monaco|jetbrains|inconsolata|iosevka|cascadia/i;
 
   // 同じ rule のファミリー名を監視の再実行間でも再利用する。
   const _fontFamilyCache = new WeakMap();
@@ -104,15 +103,41 @@
     return SiteExclusions.matches(location.href, rules);
   }
 
-  // 除外確定時: この拡張の preset JS が document_start で同期注入した <style> を外し、
-  // closed ShadowRoot へ採用済みのシートも inject.js に撤去させる。
-  // default / notosans が同居する場合に他方の CSS を消さないよう、自身の拡張 URL を含むものだけを対象にする。
-  function releaseForExcludedSite() {
-    for (const style of document.querySelectorAll(PRESET_STYLE_SELECTOR)) {
-      if (!(style.textContent || '').includes(BASE_URL)) continue;
+  // このページの設定の印。preset の data-rfs-preset と一致するものだけを有効な preset とみなす。
+  let presetSignature = null;
+  // 設定変更直後の読み込みで古い preset が残っていた。fallback を入れた後に外す。
+  let stalePresetPending = false;
+
+  // default / notosans が同居する場合に他方の CSS を扱わないよう、自身の拡張 URL を含むものだけを返す。
+  function ownPresetStyles() {
+    return Array.from(document.querySelectorAll(PRESET_STYLE_SELECTOR))
+      .filter((style) => (style.textContent || '').includes(BASE_URL));
+  }
+
+  function validPresetStyle() {
+    return ownPresetStyles().find((style) => style.dataset.rfsPreset === presetSignature) || null;
+  }
+
+  // この拡張の preset JS が document_start で同期注入した <style> を外し、closed ShadowRoot へ
+  // 採用済みのシートも inject.js に入れ替えさせる。
+  function releaseOwnPresets(styles) {
+    for (const style of styles) {
       try { style.remove(); } catch (_) {}
     }
     try { window.dispatchEvent(new CustomEvent(SITE_EXCLUDED_EVENT, { detail: BASE_URL })); } catch (_) {}
+  }
+
+  // 無効・除外の確定時は自身の preset をすべて外す。
+  const releaseOwnCSS = () => releaseOwnPresets(ownPresetStyles());
+
+  function releaseStalePresets() {
+    if (settingsLoadFailed) return;
+    const stale = ownPresetStyles().filter((style) => style.dataset.rfsPreset !== presetSignature);
+    if (stale.length) releaseOwnPresets(stale);
+    if (stalePresetPending) {
+      stalePresetPending = false;
+      appliedSignature = presetSignature;
+    }
   }
 
   // ページ離脱時のクリーンアップ関数（MutationObserver / Listener 等のリーク防止）
@@ -162,15 +187,11 @@
     window.removeEventListener('pagehide', onPagehideDispose);
   });
 
-  /**
-   * プリセットJSが注入した <style data-replace-font="preset"> がDOMに存在するかチェックする
-   */
-  function checkPresetCSSInDOM() {
-    return document.querySelector(PRESET_STYLE_SELECTOR) !== null;
-  }
+  // storage を読めず既定値で動いている。既定値と違う preset を古いとはみなさない。
+  let settingsLoadFailed = false;
 
   /**
-   * chrome.storage.local からフォント設定を読み込む（遅延はログのみ、値は必ず storage 準拠）
+   * chrome.storage.local からフォント設定を読み込む（値は必ず storage 準拠）
    * getDefaultSettings は font-config.js 定義のグローバルを使用
    */
   function loadFontSettings() {
@@ -183,38 +204,41 @@
     } catch (e) {
       log('[フォント置換] 設定読み込み例外:', e && e.message);
       if (youtubeTarget) return Promise.reject(e);
+      settingsLoadFailed = true;
       return Promise.resolve(defaults);
     }
 
     // タイムアウトで defaults を採用すると enabled:false のユーザーにも置換が走る。
     // setupStyleSheetMonitor がサイト側 @font-face を deleteRule した後では事後撤去でも
-    // 元に戻せないため、遅延はログに残すだけにして enabled の判定は必ず storage の実値で行う。
-    // 遅延側に倒した場合の最悪ケースは「そのページで置換が効かない」だけで、リロードで回復する。
-    const timeoutId = setTimeout(() => {
-      log('[フォント置換] Settings load is slow, still waiting for storage');
-    }, SETTINGS_LOAD_TIMEOUT_MS);
-
+    // 元に戻せないため、時間では打ち切らず、enabled の判定は必ず storage の実値で行う。
+    // 待ち続けた場合の最悪ケースは「そのページで置換が効かない」だけで、リロードで回復する。
     return getPromise.then((result) => {
-      clearTimeout(timeoutId);
       const stored = result[FONT_REGISTRY.storageKey] || {};
       prebuiltCSSRegistered = !youtubeTarget && result[presetKey] === true;
       siteExcluded = isSiteExcluded(result[FONT_REGISTRY.siteExclusionsKey]);
       return mergeFontSettings(stored);
     }, (e) => {
-      clearTimeout(timeoutId);
       log('[フォント置換] 設定読み込み失敗:', e && e.message);
       if (youtubeTarget) throw e;
+      settingsLoadFailed = true;
       return defaults;
     });
   }
 
   function buildFontConfig(bodyFontInfo, monoFontInfo, bodyFontWeight) {
     const bodyWoff2 = getBodyWoff2(bodyFontInfo, bodyFontWeight);
+    const entry = (weight, info, face, fontWeight, index, file) => {
+      const fontUrl = youtubeUrls?.[index] || `${FONT_BASE_URL}${file}`;
+      return {
+        weight, fontFamily: info.name, fontWeight, fontUrl,
+        ...fontFaceSource(info, face, info === bodyFontInfo ? bodyFontWeight : undefined, fontUrl)
+      };
+    };
     return [
-      { weight: 'Regular', fontFamily: bodyFontInfo.name, fontWeight: bodyFontWeight, fontUrl: youtubeUrls?.[0] || `${FONT_BASE_URL}${bodyWoff2}` },
-      { weight: 'Bold', fontFamily: bodyFontInfo.name, fontWeight: 'bold', fontUrl: youtubeUrls?.[1] || `${FONT_BASE_URL}${bodyFontInfo.woff2Bold}` },
-      { weight: 'MonoRegular', fontFamily: monoFontInfo.name, fontWeight: '400', fontUrl: youtubeUrls?.[2] || `${FONT_BASE_URL}${monoFontInfo.woff2Regular}` },
-      { weight: 'MonoBold', fontFamily: monoFontInfo.name, fontWeight: 'bold', fontUrl: youtubeUrls?.[3] || `${FONT_BASE_URL}${monoFontInfo.woff2Bold}` }
+      entry('Regular', bodyFontInfo, 'Regular', bodyFontWeight, 0, bodyWoff2),
+      entry('Bold', bodyFontInfo, 'Bold', 'bold', 1, bodyFontInfo.woff2Bold),
+      entry('MonoRegular', monoFontInfo, 'Regular', '400', 2, monoFontInfo.woff2Regular),
+      entry('MonoBold', monoFontInfo, 'Bold', 'bold', 3, monoFontInfo.woff2Bold)
     ];
   }
 
@@ -251,11 +275,7 @@
     const promise = (async () => {
       try {
         if (prebuiltCSSRegistered) {
-          const presetStyle = document.querySelector(PRESET_STYLE_SELECTOR);
-          if (presetStyle) {
-            return presetStyle.textContent;
-          }
-          return null;
+          return validPresetStyle()?.textContent ?? null;
         }
         // フォールバック: テンプレートCSS
         const controller = new AbortController();
@@ -316,17 +336,72 @@
       try { el.removeAttribute(SHADOW_HOST_ATTR); } catch (_) {}
     });
   };
+  const SHADOW_HOST_OBSERVE = { attributes: true, attributeFilter: [SHADOW_HOST_ATTR], subtree: true };
   const processShadowHost = (el) => {
     // 別 variant が先に属性を削除しても、mutation の対象から root を処理する。
     cleanupShadowHostMarker(el);
-    if (el.shadowRoot) injectCSS(el.shadowRoot);
+    if (el.shadowRoot) visitShadowRoot(el.shadowRoot);
   };
   const shadowHostObserver = new MutationObserver((records) => {
     for (const record of records) processShadowHost(record.target);
   });
   // document を observe すれば documentElement 出現前 (document_start 直後) でも登録できる
-  shadowHostObserver.observe(document, { attributes: true, attributeFilter: [SHADOW_HOST_ATTR], subtree: true });
+  shadowHostObserver.observe(document, SHADOW_HOST_OBSERVE);
   disposers.push(() => shadowHostObserver.disconnect());
+
+  // (P0-2) microtask coalescing: 連続 mutation を 1 microtask に集約して findShadowRoots の重複走査を抑止。
+  // 同じ tick で複数 mutations が来ても、 microtask 1 つに集めて batch 処理する。
+  const pendingNodes = new Set();
+  let shadowFlushScheduled = false;
+  const flushPendingNodes = () => {
+    shadowFlushScheduled = false;
+    const nodes = Array.from(pendingNodes);
+    pendingNodes.clear();
+    const visited = nodes.length > 1 ? new WeakSet() : null;
+    for (const node of nodes) {
+      if (!node.isConnected) continue;
+      findShadowRoots(node, visited);
+    }
+  };
+  // document と、見つけた open ShadowRoot の子孫追加を監視する。
+  const shadowTreeObserver = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (!node.shadowRoot && !node.firstElementChild) continue;
+        pendingNodes.add(node);
+      }
+    }
+    if (pendingNodes.size && !shadowFlushScheduled) {
+      shadowFlushScheduled = true;
+      queueMicrotask(flushPendingNodes);
+    }
+  });
+  disposers.push(() => shadowTreeObserver.disconnect());
+
+  // 走査・監視した root。強参照で溜めない。
+  const visitedShadowRoots = new WeakSet();
+
+  // CSS を注入し、root の中の追加と open host を監視・走査する。監視は注入の成否や保留に関係なく行う。
+  // rescan は全走査用で、登録済みの root にも入り直して監視を張り直す。
+  function visitShadowRoot(root, rescan = false) {
+    if (disposed) return;
+    // 注入は訪問済みでも呼ぶ。切断中に保留から外れた root や、CSS の取得に失敗した root を拾い直す。
+    injectCSS(root);
+    if (!rescan && visitedShadowRoots.has(root)) return;
+    visitedShadowRoots.add(root);
+    shadowHostObserver.observe(root, SHADOW_HOST_OBSERVE);
+    shadowTreeObserver.observe(root, { childList: true, subtree: true });
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    let currentNode;
+    while ((currentNode = walker.nextNode())) visitElement(currentNode, rescan);
+  }
+
+  function visitElement(el, rescan = false) {
+    // 切断状態で attachShadow された host は属性 mutation が観測できないため、接続時にここで属性を回収する
+    cleanupShadowHostMarker(el);
+    if (el.isConnected && el.shadowRoot) visitShadowRoot(el.shadowRoot, rescan);
+  }
 
   /**
    * 指定したルート（ShadowRoot / document.head）に CSS を注入する
@@ -345,9 +420,9 @@
     }
 
     if (root === document.head && prebuiltCSSRegistered) {
-      const hasPresetCSS = checkPresetCSSInDOM();
-      if (hasPresetCSS) {
+      if (validPresetStyle()) {
         root._replaceFontApplied = true;
+        releaseStalePresets();
         setupStyleSheetMonitor();
         return;
       }
@@ -380,12 +455,15 @@
         return;
       }
       const style = document.createElement('style');
+      // XML 文書の要素は dataset を持たず、CSS も適用できない。
+      if (!style.dataset) return;
       style.textContent = cssText;
       style.dataset[RFS_ATTR] = RFS_FALLBACK;
       root.appendChild(style);
       root._replaceFontApplied = true;
 
       if (root === document.head) {
+        releaseStalePresets();
         setupStyleSheetMonitor();
       }
     } catch (e) {
@@ -399,9 +477,7 @@
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     if (visited?.has(node)) return;
     visited?.add(node);
-    // 切断状態で attachShadow された host は属性 mutation が観測できないため、接続時にここで属性を回収する
-    cleanupShadowHostMarker(node);
-    if (node.isConnected && node.shadowRoot) injectCSS(node.shadowRoot);
+    visitElement(node);
     // 同じbatchで走査済みのsubtreeは、最初の処理順を保ったまま除外する。
     const filter = visited ? {
       acceptNode(element) {
@@ -412,41 +488,11 @@
     } : null;
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT, filter);
     let currentNode;
-    while ((currentNode = walker.nextNode())) {
-      cleanupShadowHostMarker(currentNode);
-      if (currentNode.isConnected && currentNode.shadowRoot) injectCSS(currentNode.shadowRoot);
-    }
+    while ((currentNode = walker.nextNode())) visitElement(currentNode);
   }
 
   function setupShadowDOMObserver() {
-    // (P0-2) microtask coalescing: 連続 mutation を 1 microtask に集約して findShadowRoots の重複走査を抑止。
-    // 同じ tick で複数 mutations が来ても、 microtask 1 つに集めて batch 処理する。
-    const pendingNodes = new Set();
-    let microtaskScheduled = false;
-    const flushPending = () => {
-      microtaskScheduled = false;
-      const nodes = Array.from(pendingNodes);
-      pendingNodes.clear();
-      const visited = nodes.length > 1 ? new WeakSet() : null;
-      for (const node of nodes) {
-        if (!node.isConnected) continue;
-        findShadowRoots(node, visited);
-      }
-    };
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          if (!node.shadowRoot && !node.firstElementChild) continue;
-          pendingNodes.add(node);
-        }
-      }
-      if (pendingNodes.size && !microtaskScheduled) {
-        microtaskScheduled = true;
-        queueMicrotask(flushPending);
-      }
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    shadowTreeObserver.observe(document.documentElement, { childList: true, subtree: true });
 
     let scanAborted = false;
     let pendingIdleHandle = null;
@@ -463,6 +509,7 @@
 
     function runInitialScan() {
       scanAborted = false;
+      cancelPendingChunk();
       const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT);
       function processChunks() {
         pendingIdleHandle = null;
@@ -470,7 +517,7 @@
         let count = 0;
         let currentNode;
         while (count < SHADOW_SCAN_CHUNK_SIZE && (currentNode = walker.nextNode())) {
-          if (currentNode.isConnected && currentNode.shadowRoot) injectCSS(currentNode.shadowRoot);
+          visitElement(currentNode, true);
           count++;
         }
         if (count === SHADOW_SCAN_CHUNK_SIZE) scheduleChunk(processChunks);
@@ -481,20 +528,24 @@
     const onPagehide = () => {
       scanAborted = true;
       cancelPendingChunk();
-      observer.disconnect();
+      shadowTreeObserver.disconnect();
     };
     const onPageshow = (e) => {
       if (!e.persisted) return;
       scanAborted = false;
-      observer.observe(document.documentElement, { childList: true, subtree: true });
+      shadowTreeObserver.observe(document.documentElement, { childList: true, subtree: true });
       runInitialScan();
     };
     window.addEventListener('pagehide', onPagehide);
     window.addEventListener('pageshow', onPageshow);
+    // 分割して受信した宣言的 shadow root は、host より後の内容に通知が無いので読込完了時に走査し直す。
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', runInitialScan, { once: true });
+    }
     disposers.push(() => {
       scanAborted = true;
       cancelPendingChunk();
-      observer.disconnect();
+      document.removeEventListener('DOMContentLoaded', runInitialScan);
       window.removeEventListener('pagehide', onPagehide);
       window.removeEventListener('pageshow', onPageshow);
     });
@@ -538,11 +589,17 @@
     // サブフレームでは top frame の HTTP キャッシュが効くため重複 FontFace 生成は不要
     if (window !== window.top) return;
     for (const config of fontConfig) {
-      if (!config.fontUrl || !isOwnFontUrl(config.fontUrl)) continue;
-      const fontName = config.fontFamily || config.weight;
-      const fontWeight = config.fontWeight || 'normal';
+      // JS の face は CSS の style を移して face が作り直されても残り、ちらつきを防ぐ。
+      // 単一の weight は、同名のサイト face に勝つための指定。
+      // 等幅を省くと、競合する CSS が足されるたびに code の幅が変わる。
+      if (!isOwnFontUrl(config.fontUrl)) continue;
       try {
-        const fontFace = new FontFace(fontName, `url("${config.fontUrl}")`, { display: 'swap', weight: fontWeight });
+        // JS で足した face は CSS の face より優先されるので、軸指定は CSS と同じにする。
+        // src は同梱フォントだけにし、OS に入っている別の版で描画しない。CSP で読めなければ CSS の local() が使われる。
+        const fontFace = new FontFace(config.fontFamily, `url("${config.fontUrl}")`, {
+          display: 'swap', weight: config.fontWeight,
+          ...(config.variationSettings && { variationSettings: config.variationSettings })
+        });
         fontFace.load().then(loaded => {
           if (!disposed && document.fonts) document.fonts.add(loaded);
         }).catch(() => {});
@@ -555,45 +612,56 @@
   // document.fonts から検出してランタイム @font-face を注入する。
 
   const dynamicFontsInjected = new Set();
-  let dynamicFontStyleNode = null;
+  const dynamicFontStyles = [];
+
+  // 監視が動いている間は、検出した動的 family を競合 @font-face の対象にも加える。
+  let addCompetingFamilies = null;
+  // 読めないシートがあるページで、face が読み込まれたら上書きを確認し直す。
+  let recheckUnreadableFaces = null;
+
+  // 本文/等幅それぞれの Regular・Bold の src と軸指定。
+  function dynamicFamilySources(name) {
+    const offset = MONO_KEYWORD_PATTERN.test(name) ? 2 : 0;
+    return { regular: fontConfig[offset], bold: fontConfig[offset + 1] };
+  }
+
+  function fontFaceRule(family, source, descriptors) {
+    const variation = source.variationSettings ? `font-variation-settings:${source.variationSettings};` : '';
+    return `@font-face{font-family:"${family}";src:${source.src};${descriptors}${variation}font-display:swap}`;
+  }
 
   function buildDynamicRuleSet(families) {
     if (!selectedBodyFont || !selectedMonoFont) return '';
-    const bodyRegUrl = fontConfig[0].fontUrl;
-    const bodyBoldUrl = fontConfig[1].fontUrl;
-    const monoRegUrl = fontConfig[2].fontUrl;
-    const monoBoldUrl = fontConfig[3].fontUrl;
-    const bodyLocalReg = formatLocalFontSources(selectedBodyFont.localFontsRegular);
-    const bodyLocalBold = formatLocalFontSources(selectedBodyFont.localFontsBold);
-    const monoLocalReg = formatLocalFontSources(selectedMonoFont.localFontsRegular);
-    const monoLocalBold = formatLocalFontSources(selectedMonoFont.localFontsBold);
-
     const rules = [];
     for (const name of families) {
       const safeName = String(name).replace(/"/g, '');
-      const isMono = MONO_KEYWORD_PATTERN.test(name);
-      const localReg = isMono ? monoLocalReg : bodyLocalReg;
-      const localBold = isMono ? monoLocalBold : bodyLocalBold;
-      const regUrl = isMono ? monoRegUrl : bodyRegUrl;
-      const boldUrl = isMono ? monoBoldUrl : bodyBoldUrl;
+      const { regular, bold } = dynamicFamilySources(name);
       rules.push(
-        `@font-face{font-family:"${safeName}";src:${localReg},url("${regUrl}") format("woff2");font-weight:100 599;font-display:swap}`,
-        `@font-face{font-family:"${safeName}";src:${localBold},url("${boldUrl}") format("woff2");font-weight:600 900;font-display:swap}`
+        fontFaceRule(safeName, regular, 'font-weight:100 599;'),
+        fontFaceRule(safeName, bold, 'font-weight:600 900;')
       );
     }
     return rules.join('');
+  }
+
+  const isDynamicTextFamily = (name) => DYNAMIC_FONT_PATTERN.test(name) && !isIconFontName(name);
+
+  // 追記ごとに style を分ける。同じ style へ足すと全 face が作り直され、読み込み済みの上書きが一時的に外れる。
+  function appendDynamicCSS(css) {
+    const style = document.createElement('style');
+    if (!style.dataset) return;
+    style.dataset[RFS_ATTR] = RFS_DYNAMIC;
+    style.textContent = css;
+    dynamicFontStyles.push(style);
+    (document.head || document.documentElement).appendChild(style);
   }
 
   function injectDynamicFonts(newFamilies) {
     if (!newFamilies.length) return;
     const css = buildDynamicRuleSet(newFamilies);
     if (!css) return;
-    if (!dynamicFontStyleNode) {
-      dynamicFontStyleNode = document.createElement('style');
-      dynamicFontStyleNode.dataset[RFS_ATTR] = RFS_DYNAMIC;
-      (document.head || document.documentElement).appendChild(dynamicFontStyleNode);
-    }
-    dynamicFontStyleNode.appendChild(document.createTextNode(css));
+    appendDynamicCSS(css);
+    addCompetingFamilies?.(newFamilies);
   }
 
   // (P0-1) document.fonts.size キャッシュで「同じ size のままなら scan skip」 を実現。
@@ -615,7 +683,7 @@
         && familyRaw.charCodeAt(0) !== 0x5F /* _ */) continue;
       const name = familyRaw.replace(/['"]/g, '');
       if (name.charCodeAt(0) !== 0x5F || name.charCodeAt(1) !== 0x5F) continue;
-      if (!DYNAMIC_FONT_PATTERN.test(name)) continue;
+      if (!isDynamicTextFamily(name)) continue;
       if (dynamicFontsInjected.has(name)) continue;
       dynamicFontsInjected.add(name);
       added.push(name);
@@ -655,7 +723,7 @@
         for (const ff of faces) {
           const name = String(ff.family || '').replace(/['"]/g, '');
           if (name.charCodeAt(0) === 0x5F && name.charCodeAt(1) === 0x5F
-            && DYNAMIC_FONT_PATTERN.test(name) && !dynamicFontsInjected.has(name)) return true;
+            && isDynamicTextFamily(name) && !dynamicFontsInjected.has(name)) return true;
         }
         return false;
       } catch (e) { return true; }
@@ -663,6 +731,7 @@
     const onLoadingDone = (event) => {
       if (hasUninjectedDynamicFace(event)) lastScannedFontsSize = -1;
       scheduleScan();
+      recheckUnreadableFaces?.();
     };
     try {
       document.fonts.addEventListener('loadingdone', onLoadingDone);
@@ -713,12 +782,26 @@
       }
     }
 
+    // family ごとの自前 @font-face の src と軸指定（読めないシートの上書きに流用する）。
+    const familySources = new Map();
+
     function collectTargetFamilies(rules, replacementNames, targetFamilies) {
       if (!rules) return;
       for (const rule of rules) {
         if (rule.type !== CSSRule.FONT_FACE_RULE) continue;
         const family = getFontFamilyName(rule);
-        if (family && !replacementNames.has(family)) targetFamilies.add(family);
+        if (!family || replacementNames.has(family)) continue;
+        targetFamilies.add(family);
+        const weight = rule.style.getPropertyValue('font-weight');
+        const face = weight === '100 599' ? 'regular' : weight === '600 900' ? 'bold' : null;
+        const src = rule.style.getPropertyValue('src');
+        if (!face || !src) continue;
+        const sources = familySources.get(family) || {};
+        // 別 variant が同居する場合は、自身の URL を持つ src を優先する。
+        if (!sources[face] || src.includes(BASE_URL)) {
+          sources[face] = { src, variationSettings: rule.style.getPropertyValue('font-variation-settings') };
+        }
+        familySources.set(family, sources);
       }
     }
 
@@ -773,17 +856,54 @@
     }
 
     let styleReorderPending = false;
-    const processedSheets = new WeakSet();
-    const pendingStyleLoads = new WeakSet();
+    let unreadableSheetSeen = false;
+    let processedSheets = new WeakSet();
+    const overriddenFaces = new Set();
+
+    function addDynamicTarget(name) {
+      const family = name.toLowerCase();
+      targetFamilies.add(family);
+      familySources.set(family, dynamicFamilySources(name));
+    }
+    for (const name of dynamicFontsInjected) addDynamicTarget(name);
+
+    // 読めないシートの face は削除できない。範囲指定の自前 face は単一 weight の face に負けるため、
+    // 同じ記述子の @font-face を後ろに足して勝たせる。600 をまたぐ範囲と italic は対象外。
+    // 同じ記述子は1回だけ足す。拡張の style の cssRules は読まない（Firefox では他 variant の分が例外になる）。
+    function overrideUnreadableFaces() {
+      if (!document.fonts) return;
+      let css = '';
+      for (const face of document.fonts) {
+        const family = String(face.family).replace(/['"]/g, '').trim();
+        const key = family.toLowerCase();
+        if (!targetFamilies.has(key) || face.style !== 'normal') continue;
+        // 範囲指定の自前 face 自体は対象外。
+        if (face.weight === '100 599' || face.weight === '600 900') continue;
+        const weights = String(face.weight).split(' ')
+          .map((value) => value === 'normal' ? 400 : value === 'bold' ? 700 : Number(value));
+        const low = weights[0];
+        const high = weights[weights.length - 1];
+        const source = familySources.get(key)?.[high < 600 ? 'regular' : low >= 600 ? 'bold' : ''];
+        if (!source) continue;
+        const descriptors = `font-weight:${weights.join(' ')};font-style:normal;font-stretch:${face.stretch};`;
+        if (overriddenFaces.has(`${key}|${descriptors}`)) continue;
+        overriddenFaces.add(`${key}|${descriptors}`);
+        css += fontFaceRule(family, source, descriptors);
+      }
+      if (css) appendDynamicCSS(css);
+    }
+
     const styleNodeSelector = 'style, link[rel~="stylesheet" i], link[as="style" i]';
     let styleObserver = null;
+    // media="print" で読み込んで後から all に切り替える CSS は、属性の変更で初めて有効になる。
+    const STYLE_OBSERVE = { childList: true, subtree: true, attributes: true, attributeFilter: ['media'] };
 
     function onStylePagehide() {
       styleObserver?.disconnect();
     }
     function onStylePageshow(e) {
       if (!disposed && e.persisted && document.documentElement) {
-        styleObserver?.observe(document.documentElement, { childList: true, subtree: true });
+        styleObserver?.observe(document.documentElement, STYLE_OBSERVE);
         for (const node of document.querySelectorAll(styleNodeSelector)) {
           processStyleNode(node);
         }
@@ -791,7 +911,19 @@
       }
     }
     // 監視の途中で例外が起きても、登録済みの listener や observer を解除できるよう先に登録する。
+    // style/link の読み込み完了（style 内の @import を含む）。要素ごとに listener を持たず capture で受ける。
+    // load は親シートの処理済み印を外して確認し直す。
+    function onStyleLoad(event) {
+      const node = event.target;
+      if (disposed || (node?.localName !== 'style' && node?.localName !== 'link')) return;
+      if (!node.matches(styleNodeSelector) || node.dataset?.[RFS_ATTR] || !node.sheet) return;
+      processedSheets.delete(node.sheet);
+      neutralizeCompetingFontFaces(node.sheet);
+    }
     disposers.push(() => {
+      addCompetingFamilies = null;
+      recheckUnreadableFaces = null;
+      try { document.removeEventListener('load', onStyleLoad, true); } catch (e) {}
       try { styleObserver?.disconnect(); } catch (e) {}
       try { document.removeEventListener('DOMContentLoaded', runInitialScan); } catch (e) {}
       try { window.removeEventListener('pagehide', onStylePagehide); } catch (e) {}
@@ -801,17 +933,22 @@
     // 初回・遅延ロードのどちらでも、読めない競合 CSS には後勝ちで対応する。
     // 同じターンの失敗はまとめ、自分の style 移動は下の observer で除外する。
     function scheduleExtensionStyleReorder() {
+      unreadableSheetSeen = true;
       if (disposed || styleReorderPending) return;
       styleReorderPending = true;
       queueMicrotask(() => {
         styleReorderPending = false;
         if (disposed) return;
+        // 上書きに失敗しても、並べ替えは行う。
+        try { overrideUnreadableFaces(); } catch (e) {
+          log('[フォント置換] 読めない CSS の上書きに失敗:', e.message);
+        }
         let lastSiteStyle = null;
         for (const node of document.querySelectorAll(styleNodeSelector)) {
           if (!node.dataset?.[RFS_ATTR]) lastSiteStyle = node;
         }
         if (!lastSiteStyle) return;
-        for (const extStyle of extStyles) {
+        for (const extStyle of [...extStyles, ...dynamicFontStyles]) {
           if (!extStyle.isConnected) continue;
           if (lastSiteStyle.compareDocumentPosition(extStyle) & Node.DOCUMENT_POSITION_PRECEDING) {
             // body 内の CSS より後ろにする場合は、サイトの部品内へ移さず
@@ -868,18 +1005,6 @@
     function processStyleNode(node) {
       if (node.dataset && node.dataset[RFS_ATTR]) return false;
       if (node.sheet) neutralizeCompetingFontFaces(node.sheet);
-      // style 内の @import も非同期ロードする。完了時には親シートの処理済み印を外す。
-      if (!pendingStyleLoads.has(node)) {
-        pendingStyleLoads.add(node);
-        node.addEventListener('load', () => {
-          pendingStyleLoads.delete(node);
-          if (disposed) return;
-          if (node.sheet) {
-            processedSheets.delete(node.sheet);
-            neutralizeCompetingFontFaces(node.sheet);
-          }
-        }, { once: true });
-      }
       return true;
     }
 
@@ -894,7 +1019,8 @@
     }
 
     // monitor の起動前に追加済みの全 style/link を処理する。
-    // link の sheet が未ロードなら load listener を付けるため、件数 cap は不要。
+    // link の sheet が未ロードなら load の capture で処理するため、件数 cap は不要。
+    document.addEventListener('load', onStyleLoad, true);
     for (const node of document.querySelectorAll(styleNodeSelector)) {
       processStyleNode(node);
     }
@@ -921,6 +1047,7 @@
     styleObserver = new MutationObserver((mutations) => {
       let foundStyle = false;
       for (const mutation of mutations) {
+        if (mutation.type === 'attributes') onStyleLoad(mutation);
         for (const node of mutation.addedNodes) {
           foundStyle = processStyleSubtree(node) || foundStyle;
         }
@@ -930,9 +1057,21 @@
       if (foundStyle) scanAdoptedStyleSheets();
     });
 
-    styleObserver.observe(document.documentElement, { childList: true, subtree: true });
+    styleObserver.observe(document.documentElement, STYLE_OBSERVE);
     window.addEventListener('pagehide', onStylePagehide);
     window.addEventListener('pageshow', onStylePageshow);
+
+    // 画面幅の変化などで有効になった face は DOM の変化を伴わず、読み込みの完了で分かる。
+    recheckUnreadableFaces = () => {
+      if (unreadableSheetSeen) scheduleExtensionStyleReorder();
+    };
+
+    // 後から検出した動的 family も、読めるシートから削除し、読めないシートは上書きする。
+    addCompetingFamilies = (names) => {
+      for (const name of names) addDynamicTarget(name);
+      processedSheets = new WeakSet();
+      runInitialScan();
+    };
   }
 
   function flushPendingRoots() {
@@ -1113,7 +1252,7 @@
     if (settings.enabled && siteExcluded) {
       // 置換除外リストに一致: 無効時と同じく監視を畳み、注入済みの preset も外す。
       // サイト側 @font-face の削除（setupStyleSheetMonitor）より前なので、元の表示へ完全に戻る。
-      releaseForExcludedSite();
+      releaseOwnCSS();
       appliedSignature = pageFontSignature(settings, true);
       runDisposers();
       return;
@@ -1121,6 +1260,8 @@
 
     if (!settings.enabled) {
       appliedSignature = pageFontSignature(settings, false);
+      // 登録解除前に読み込んだページには preset が残るので外す（読込失敗時の既定値は enabled）。
+      releaseOwnCSS();
       pendingRoots.clear();
       // 無効時は監視自体を畳む (shadowHostObserver / shadow DOM observer)。
       // 残すと injectCSS が新規 ShadowRoot を pendingRoots に溜め続け GC を阻害する。
@@ -1153,6 +1294,13 @@
         youtubeFailureCode = 'settings_load';
         const latest = await loadFontSettings();
         if (disposed) return;
+        // 準備中に除外リストへ入った場合は、CSS を入れずサイトの @font-face も残す。
+        if (latest.enabled && siteExcluded) {
+          appliedSignature = pageFontSignature(latest, true);
+          pendingRoots.clear();
+          runDisposers();
+          return;
+        }
         if (!latest.enabled || latest.bodyFont !== settings.bodyFont ||
             latest.monoFont !== settings.monoFont || latest.bodyFontWeight !== settings.bodyFontWeight) {
           pendingRoots.clear();
@@ -1195,20 +1343,29 @@
 
     fontConfig = buildFontConfig(selectedBodyFont, selectedMonoFont, selectedBodyFontWeight);
     settingsReady = true;
-    appliedSignature = pageFontSignature(settings, false);
+    presetSignature = pageFontSignature(settings, false);
+    stalePresetPending = !settingsLoadFailed &&
+      ownPresetStyles().some((style) => style.dataset.rfsPreset !== presetSignature);
+    if (stalePresetPending) {
+      // 古い preset は fallback を入れるまで残し、適用状態は入れ替えが済むまで未確定にする。
+      prebuiltCSSRegistered = false;
+    } else {
+      appliedSignature = presetSignature;
+    }
 
+    // CSS を適用できない文書（SVG/XML）には head が無いため、フォントの読み込みもここで行う。
     const performInjections = () => {
       const head = document.head;
       if (!head || disposed) return;
       injectCSS(head);
       createPreloadTag();
+      setupFontForceLoad();
     };
 
     const injectionWatcher = whenNodeReady(() => document.head, document.documentElement, performInjections);
     if (injectionWatcher) disposers.push(() => injectionWatcher.disconnect());
 
     flushPendingRoots();
-    setupFontForceLoad();
     setupDynamicFontWatcher();
 
     log(`[フォント置換] 初期化完了: body=${selectedBodyFont.name} (weight=${selectedBodyFontWeight}), mono=${selectedMonoFont.name}, preset=${prebuiltCSSRegistered}`);

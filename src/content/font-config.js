@@ -326,21 +326,46 @@ function formatLocalFontSources(list) {
   return list.map(f => `local("${String(f).replace(/"/g, '')}")`).join(', ');
 }
 
+// next/font の動的 family（__name_hash）のうちアイコンフォント。本文へ置き換えるとアイコンが文字や空白になる。
+// 語は scripts/generate-css.js の ICON_FONT_SELECTORS に合わせ、名前に icon を含まない代表的なアイコン集を加える。単独の "icon" は Silicon などに当たるため語頭の区切りで見る。
+const ICON_FONT_NAME_PATTERN = /symbol|glyph|lucide|phosphor|tabler|feather|remix_?icon|codicon|material|emoji|icomoon|(?:font|line)_?awesome|flaticon|iconoir|icons(?![a-z])|(?:^|_)icon(?:font|_|$)|(?:^|_)icons?\d|(?:octi|devi|ioni)cons?|(?:^|_)fa(?:_?(?:solid|brands|regular|light|thin|duotone))?(?=_|\d|$)/;
+
+function isIconFontName(family) {
+  const name = String(family).replace(/^_+/, '').replace(/_[a-f0-9]{4,}$/i, '');
+  return ICON_FONT_NAME_PATTERN.test(name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase());
+}
+
+// @font-face の src と追加の記述子を返す。preset・fallback テンプレート・YouTube・動的 family で共有する。
+// 本文 500 の Regular 側は wght 軸を 500 に固定する（可変フォントは要求値 400 がそのまま軸の値になるため）。
+function fontFaceSource(fontInfo, face, bodyWeight, url) {
+  const local = formatLocalFontSources(face === 'Bold' ? fontInfo.localFontsBold : fontInfo.localFontsRegular);
+  return {
+    src: `${local}, url('${url}') format('woff2')`,
+    variationSettings: face === 'Regular' && bodyWeight === '500' ? '"wght" 500' : ''
+  };
+}
+
 // eslint-disable-next-line no-unused-vars
 function buildPlaceholderMap(bodyFont, monoFont, weight, baseUrl) {
   const bodyWoff2 = getBodyWoff2(bodyFont, weight);
+  const source = (fontInfo, face, bodyWeight, file) =>
+    fontFaceSource(fontInfo, face, bodyWeight, `${baseUrl}src/fonts/${file}`);
+  const bodyRegular = source(bodyFont, 'Regular', weight, bodyWoff2);
+  // __*_WOFF2_* は package-source.js が固定版の同梱フォントを選ぶためにも使う。
   return {
     '__REPLACE_FONT_BASE__': baseUrl,
     '__BODY_FONT_NAME__': bodyFont.name,
     '__BODY_FONT_FALLBACK__': bodyFont.fallback,
-    '__BODY_LOCAL_REGULAR__': formatLocalFontSources(bodyFont.localFontsRegular),
-    '__BODY_LOCAL_BOLD__': formatLocalFontSources(bodyFont.localFontsBold),
+    '__BODY_SRC_REGULAR__': bodyRegular.src,
+    '__BODY_SRC_BOLD__': source(bodyFont, 'Bold', weight, bodyFont.woff2Bold).src,
+    '__BODY_VARIATION_REGULAR__': bodyRegular.variationSettings
+      ? `\n  font-variation-settings: ${bodyRegular.variationSettings};` : '',
     '__BODY_WOFF2_REGULAR__': bodyWoff2,
     '__BODY_WOFF2_BOLD__': bodyFont.woff2Bold,
     '__MONO_FONT_NAME__': monoFont.name,
     '__MONO_FONT_FALLBACK__': monoFont.fallback,
-    '__MONO_LOCAL_REGULAR__': formatLocalFontSources(monoFont.localFontsRegular),
-    '__MONO_LOCAL_BOLD__': formatLocalFontSources(monoFont.localFontsBold),
+    '__MONO_SRC_REGULAR__': source(monoFont, 'Regular', undefined, monoFont.woff2Regular).src,
+    '__MONO_SRC_BOLD__': source(monoFont, 'Bold', undefined, monoFont.woff2Bold).src,
     '__MONO_WOFF2_REGULAR__': monoFont.woff2Regular,
     '__MONO_WOFF2_BOLD__': monoFont.woff2Bold
   };
@@ -358,6 +383,8 @@ if (typeof module !== 'undefined' && module.exports) {
     getPresetFileName,
     FONT_SETTINGS_VALIDATORS,
     getBodyWoff2,
+    fontFaceSource,
+    isIconFontName,
     buildPlaceholderMap,
     PLACEHOLDER_REGEX_SOURCE,
     SiteExclusions
