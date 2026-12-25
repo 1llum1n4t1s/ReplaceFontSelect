@@ -19,12 +19,12 @@ bun test ./scripts/verify-style-injection.cjs  # フォント注入の回帰検�
 
 ## 全作業共通の制約
 
-- `manifest.json`、`src/content/variant.js`、`src/css/` の生成 CSS と `preset-*.js`、`_locales/` は生成物。直接編集せず生成元を変える。
+- `manifest.json`、`src/content/variant.js`、`src/popup/theme-fonts.css`、`src/css/` の生成 CSS と `preset-*.js`、`_locales/` は生成物。直接編集せず生成元を変える。
 - Path A（同期 preset）と Path B（fallback と競合 font-face 監視）を両方維持する。フォント定義と検証は `font-config.js` に一元化する。
 - サイト除外は両 variant と、宣言的・動的登録で一致させる。
 - 公開済み variant は並行運用を維持する。退役・統合はゆろさんの明示承認を得てから進める。
 - `src/shared/kagayoi-support-*` と `webstore/vitrina/` は正本から同期する。直接改変しない。
-- 開発は Bun 1.4.5。依存は `bun run deps` で復元する。
+- 開発は Bun 1.5.0。依存は `bun run deps` で復元する。
 - Chrome を起動するスクリプトは `scripts/chrome-profile-seed.mjs` でシードしたプロファイルを必ず使う。省くと Windows アカウントがロックされ得る。
 - 版タグの push はストア提出を起動する。公開依頼の範囲でのみ行い、タグの付け替え・force push はしない。
 

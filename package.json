@@ -24,11 +24,12 @@
     "test:dependencies": "bun test ./scripts/dependency-security.test.cjs",
     "test:exclusions": "bun test ./scripts/site-exclusions.test.cjs",
     "test:package": "bun test ./scripts/package-source.test.cjs",
-    "test:startup": "bun test ./scripts/startup-injection.test.cjs"
+    "test:startup": "bun test ./scripts/startup-injection.test.cjs",
+    "test:popup": "bun test ./scripts/popup-settings.test.cjs"
   },
   "devDependencies": {
-    "@kagayoi/support-extension": "1.0.15",
-    "puppeteer": "^26.2.0",
+    "@kagayoi/support-extension": "1.0.17",
+    "puppeteer": "^26.3.0",
     "ttf2woff2": "^8.0.1",
     "web-ext": "10.10.0"
   },
@@ -40,12 +41,13 @@
   ],
   "author": "ゆろち",
   "license": "MIT",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "overrides": {
     "node-forge": "1.4.5",
-    "ip-address": "10.7.5",
     "minimatch": "^11.0.13",
     "css-what": "^8.1.0",
+    "parse5": "^8.1.1",
+    "domutils": "4.1.2",
     "cross-spawn": "^7.1.1",
     "semver": "^7.8.6",
     "node-gyp": "^13.2.0",
@@ -53,10 +55,10 @@
   },
   "trustedDependencies": [
     "puppeteer",
-    "spawn-sync",
     "ttf2woff2"
   ],
   "patchedDependencies": {
+    "domutils@4.1.2": "patches/domutils@4.1.2.patch",
     "@eslint/eslintrc@3.3.7": "patches/@eslint%2Feslintrc@3.3.7.patch",
     "deepmerge@4.3.1": "patches/deepmerge@4.3.1.patch",
     "@eslint/config-array@0.21.2": "patches/@eslint%2Fconfig-array@0.21.2.patch"

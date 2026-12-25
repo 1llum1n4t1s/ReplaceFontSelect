@@ -1,0 +1,11 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -5,4 +5,6 @@
+ export * from "./querying.js";
+ export * from "./stringify.js";
+ export * from "./traversal.js";
++export { isTag, isCDATA, isText, isComment, isDocument, hasChildren } from "domhandler";
++export const findOneChild = (test, nodes) => nodes.find(test);
+ //# sourceMappingURL=index.js.map
+\ No newline at end of file

@@ -7,7 +7,7 @@ bun run deps         # 初回 checkout 後・bun.lock 更新後の依存同期
 bun --bun run build:default              # icons + CSS + preset JS + variant=default のフルビルド
 bun --bun run build:notosans             # icons + CSS + preset JS + variant=notosans のフルビルド
 bun --bun run build                      # = build:default
-bun --bun run build-variant <name>       # manifest.json + src/content/variant.js だけ再生成 (variant 切替時)
+bun --bun run build-variant <name>       # manifest.json・_locales・src/content/variant.js・src/popup/theme-fonts.css を再生成 (variant 切替時)
 
 bun --bun run generate-css               # fallback / YouTube 用 CSS + 42 個の preset-*.js を再生成 (variant 非依存)
 bun --bun run convert-fonts              # src/fonts/*.ttf → *.woff2 変換 (フォント追加時のみ手動実行、 variant 非依存)
@@ -21,7 +21,7 @@ bun --bun run sync:support                  # 共有パッケージ正本から�
 bun --bun run check:support                 # 同梱資産が共有パッケージ正本と一致することを読み取り専用で検査
 ```
 
-`manifest.json`、`src/content/variant.js`、`src/css/replacefont-extension.css`、`src/css/youtube-override.css`、`src/css/preset-*.js` は **ビルド生成物 (.gitignore 済)**。"Load unpacked" の前には対象 variant のフルビルドを 1 回走らせる。`bun test ./scripts/verify-style-injection.cjs` はソースを直接読み込むためフルビルドは前提にしない。開発には Bun 1.4.5 を使用する（package.json の packageManager と CI を同じ版に固定）。PowerShell のパッケージ処理には pwsh 7.7.0 以降を推奨する。フォント注入の回帰検証手順は[テスト手順](testing.md) を参照。その他の UI 検証は実機ブラウザで行う。
+`manifest.json`、`src/content/variant.js`、`src/popup/theme-fonts.css`、`src/css/replacefont-extension.css`、`src/css/youtube-override.css`、`src/css/preset-*.js` は **ビルド生成物 (.gitignore 済)**。"Load unpacked" の前には対象 variant のフルビルドを 1 回走らせる。`bun test ./scripts/verify-style-injection.cjs` はソースを直接読み込むためフルビルドは前提にしない。開発には Bun 1.5.0 を使用する（package.json の packageManager と CI を同じ版に固定）。PowerShell のパッケージ処理には pwsh 7.7.0 以降を推奨する。フォント注入の回帰検証手順は[テスト手順](testing.md) を参照。その他の UI 検証は実機ブラウザで行う。
 
 `ttf2woff2@8.0.1` は Bun では同梱 WASM で動く。実 TTF から WOFF2 が生成できることを確認する。
 

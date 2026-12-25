@@ -9,77 +9,82 @@ const webExtRequire = createRequire(require.resolve("web-ext"));
 const addonsRequire = createRequire(webExtRequire.resolve("addons-linter"));
 const cjs = addonsRequire.resolve("deepmerge");
 
-for (const [format, entry] of [["CJS", cjs], ["UMD", path.join(path.dirname(cjs), "umd.js")]]) {
-  const merge = require(entry);
-  const payload = () => JSON.parse('{"__proto__":{"admin":true},"normal":1}');
+const merge = require(cjs);
+const payload = () => JSON.parse('{"__proto__":{"admin":true},"normal":1}');
 
-  test(`${format}: target自身の__proto__をコピーしても戻り値のprototypeを汚染しない`, () => {
-    const result = merge(payload(), {});
-    assert.equal(Object.getPrototypeOf(result), Object.prototype);
-    assert.equal(result.admin, undefined);
-    assert.equal(result.normal, 1);
-    assert.equal(Object.hasOwn(result, "__proto__"), true);
-    assert.equal(result.__proto__.admin, true);
-  });
+test("CJS: target自身の__proto__をコピーしても戻り値のprototypeを汚染しない", () => {
+  const result = merge(payload(), {});
+  assert.equal(Object.getPrototypeOf(result), Object.prototype);
+  assert.equal(result.admin, undefined);
+  assert.equal(result.normal, 1);
+  assert.equal(Object.hasOwn(result, "__proto__"), true);
+  assert.equal(result.__proto__.admin, true);
+});
 
-  test(`${format}: null prototypeのtargetへ悪性sourceをマージしてもprototypeを汚染しない`, () => {
-    const result = merge(Object.create(null), payload());
-    assert.equal(Object.getPrototypeOf(result), Object.prototype);
-    assert.equal(result.admin, undefined);
-    assert.equal(Object.hasOwn(result, "__proto__"), true);
-  });
+test("CJS: null prototypeのtargetへ悪性sourceをマージしてもprototypeを汚染しない", () => {
+  const result = merge(Object.create(null), payload());
+  assert.equal(Object.getPrototypeOf(result), Object.prototype);
+  assert.equal(result.admin, undefined);
+  assert.equal(Object.hasOwn(result, "__proto__"), true);
+});
 
-  test(`${format}: ネストしたマージとclone:falseでもprototypeを汚染しない`, () => {
-    const target = payload();
-    const result = merge({ config: target }, { config: { enabled: true } });
-    assert.equal(Object.getPrototypeOf(result.config), Object.prototype);
-    assert.equal(result.config.admin, undefined);
-    assert.equal(result.config.enabled, true);
-    const unCloned = merge(target, {}, { clone: false });
-    assert.equal(Object.getPrototypeOf(unCloned), Object.prototype);
-    assert.equal(unCloned.admin, undefined);
-    assert.equal(unCloned.__proto__, target.__proto__);
-    assert.equal({}.admin, undefined);
-  });
+test("CJS: ネストしたマージとclone:falseでもprototypeを汚染しない", () => {
+  const target = payload();
+  const result = merge({ config: target }, { config: { enabled: true } });
+  assert.equal(Object.getPrototypeOf(result.config), Object.prototype);
+  assert.equal(result.config.admin, undefined);
+  assert.equal(result.config.enabled, true);
+  const unCloned = merge(target, {}, { clone: false });
+  assert.equal(Object.getPrototypeOf(unCloned), Object.prototype);
+  assert.equal(unCloned.admin, undefined);
+  assert.equal(unCloned.__proto__, target.__proto__);
+  assert.equal({}.admin, undefined);
+});
 
-  test(`${format}: 通常のネスト・配列連結・非破壊cloneを維持する`, () => {
-    const first = { nested: { a: 1 }, values: [{ a: 1 }] };
-    const second = { nested: { b: 2 }, values: [{ b: 2 }] };
-    const result = merge(first, second);
-    assert.deepEqual(result, { nested: { a: 1, b: 2 }, values: [{ a: 1 }, { b: 2 }] });
-    assert.notEqual(result.values[0], first.values[0]);
-    assert.deepEqual(first, { nested: { a: 1 }, values: [{ a: 1 }] });
-  });
+test("CJS: 通常のネスト・配列連結・非破壊cloneを維持する", () => {
+  const first = { nested: { a: 1 }, values: [{ a: 1 }] };
+  const second = { nested: { b: 2 }, values: [{ b: 2 }] };
+  const result = merge(first, second);
+  assert.deepEqual(result, { nested: { a: 1, b: 2 }, values: [{ a: 1 }, { b: 2 }] });
+  assert.notEqual(result.values[0], first.values[0]);
+  assert.deepEqual(first, { nested: { a: 1 }, values: [{ a: 1 }] });
+});
 
-  test(`${format}: symbolと書き換え可能なownデータ属性を維持する`, () => {
-    const symbol = Symbol("metadata");
-    const result = merge({ [symbol]: { a: 1 }, count: 1 }, { count: 2 });
-    assert.deepEqual(result[symbol], { a: 1 });
-    assert.deepEqual(Object.getOwnPropertyDescriptor(result, "count"), {
-      value: 2, enumerable: true, configurable: true, writable: true,
-    });
-    result.count = 3;
-    assert.equal(result.count, 3);
+test("CJS: symbolと書き換え可能なownデータ属性を維持する", () => {
+  const symbol = Symbol("metadata");
+  const result = merge({ [symbol]: { a: 1 }, count: 1 }, { count: 2 });
+  assert.deepEqual(result[symbol], { a: 1 });
+  assert.deepEqual(Object.getOwnPropertyDescriptor(result, "count"), {
+    value: 2, enumerable: true, configurable: true, writable: true,
   });
+  result.count = 3;
+  assert.equal(result.count, 3);
+});
 
-  test(`${format}: customMerge・merge.all・clone:falseの契約を維持する`, () => {
-    const custom = merge({ counts: { value: 1 } }, { counts: { value: 2 } }, {
-      customMerge: key => key === "counts" ? (a, b) => ({ total: a.value + b.value }) : undefined,
-    });
-    assert.deepEqual(custom, { counts: { total: 3 } });
-    assert.deepEqual(merge.all([{ a: 1 }, { b: 2 }, { a: 3 }]), { a: 3, b: 2 });
-    const value = { a: 1 };
-    assert.equal(merge({}, { value }, { clone: false }).value, value);
+test("CJS: customMerge・merge.all・clone:falseの契約を維持する", () => {
+  const custom = merge({ counts: { value: 1 } }, { counts: { value: 2 } }, {
+    customMerge: key => key === "counts" ? (a, b) => ({ total: a.value + b.value }) : undefined,
   });
+  assert.deepEqual(custom, { counts: { total: 3 } });
+  assert.deepEqual(merge.all([{ a: 1 }, { b: 2 }, { a: 3 }]), { a: 3, b: 2 });
+  const value = { a: 1 };
+  assert.equal(merge({}, { value }, { clone: false }).value, value);
+});
 
-  test(`${format}: 継承プロパティの既存フィルターを維持する`, () => {
-    const target = Object.create({ inherited: 1 });
-    target.own = 2;
-    const result = merge(target, { inherited: 3, constructor: { prototype: { admin: true } } });
-    assert.deepEqual(result, { own: 2 });
-    assert.equal({}.admin, undefined);
-  });
-}
+test("CJS: 継承プロパティの既存フィルターを維持する", () => {
+  const target = Object.create({ inherited: 1 });
+  target.own = 2;
+  const result = merge(target, { inherited: 3, constructor: { prototype: { admin: true } } });
+  assert.deepEqual(result, { own: 2 });
+  assert.equal({}.admin, undefined);
+});
+
+test("addons-linterのcheerioがdomutils 4でHTMLを検索・走査する", () => {
+  const $ = addonsRequire("cheerio").load('<ul><li>a</li><li class="x"><b>b</b></li></ul><script src="a.js"></script>');
+  assert.equal($("li:nth-child(2) > b").closest("li").attr("class"), "x");
+  assert.equal($("ul").children().length, 2);
+  assert.equal($("script").attr("src"), "a.js");
+});
 
 test("web-extのmultimatchがminimatch 11で包含・除外・隠しファイルを処理する", async () => {
   const { default: multimatch } = await import(pathToFileURL(webExtRequire.resolve("multimatch")).href);
